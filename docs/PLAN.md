@@ -121,6 +121,7 @@ hardwired-qec-decoder/
 ├── pyproject.toml            # uv project and dependencies
 ├── uv.lock                   # exact resolved versions (commit it)
 ├── .python-version           # 3.13
+├── .github/workflows/ci.yml  # tests on every pull request and push to main (Phase 1)
 ├── requirements.txt          # pinned versions for reference/, for use without uv
 ├── reference/
 │   └── baseline_numbers.py   # regenerates the §2 reference table
@@ -186,10 +187,16 @@ Effort estimates assume part-time work and are rough.
   - Use Sinter for parallel sweeps. Wrap the NN decoder as a custom `sinter.Decoder` later, so every decoder goes through the same evaluation path.
 - [ ] Budget shots so each data point has about 100 or more logical failures. For example, P_L ≈ 1e-4 needs about 10^6 shots. Stim samples 10^6 d=3 shots in under 0.1 s, so data generation is never the bottleneck.
 - [ ] Reproduce the reference table (§2) and plot LER vs. p for d=3 and d=5.
+- [ ] **Tests and CI.** Add `tests/` with pytest checks for `sim.py`, `baselines.py` and `evaluate.py`: detector counts, output shapes, and PyMatching's LER against the §2 table. Add a GitHub Actions workflow, `.github/workflows/ci.yml`, that installs uv with the `astral-sh/setup-uv` action and runs `uv sync --locked` and `uv run pytest` on every pull request and every push to `main`.
+  - **Compare LERs within error bars, not exactly.** CI runs on x86 Linux, and Stim's seeded samples differ across CPU architectures. The §2 table came from an arm64 Mac.
+  - **Use CPU-only PyTorch on Linux.** By default, `torch` on Linux pulls in the multi-GB CUDA build. In `pyproject.toml`, point it at PyTorch's CPU package index for Linux only (a `[tool.uv.sources]` entry with an explicit `pytorch-cpu` index, as in uv's PyTorch guide), and keep the default package on macOS.
+  - **Keep the run to a few minutes:** use enough shots for tight error bars, and no more.
+  - **Then switch workflows.** Once CI passes, add a GitHub branch rule that requires it before merging into `main`. From then on, work on branches and merge through pull requests.
+  - **Later phases add their own checks:** the golden model vs. the quantized model (Phase 3), and Verilator/Icarus RTL tests (Phase 4; install `verilator` and `iverilog` on the runner with `apt`). hls4ml's C++ emulation works on the Linux runner without the GCC shim, because `g++` there is GCC.
 - [ ] Optional: a code-capacity lookup-table decoder (perfect measurements) to build intuition.
 
 **Deliverable:** `results/baseline_ler.png` and `results/baseline.csv`.
-**Exit:** the curves match the reference table, and the d=3 and d=5 curves cross between 0.5% and 1%.
+**Exit:** the curves match the reference table, the d=3 and d=5 curves cross between 0.5% and 1%, and CI runs the tests on every pull request.
 
 ### Phase 2: Float NN decoder (2 weeks)
 
