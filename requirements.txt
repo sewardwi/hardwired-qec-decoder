@@ -1,0 +1,8 @@
+# Exact versions used to produce the reference numbers in docs/PLAN.md, for running
+# reference/baseline_numbers.py without uv. The full project environment is
+# pyproject.toml + uv.lock (`uv sync`), which currently locks these same versions.
+# Stim's seeded sampling is only reproducible on the same Stim version (and CPU architecture),
+# so keep these pinned when re-running the reference script.
+stim==1.16.0
+PyMatching==2.4.0
+numpy==2.5.5

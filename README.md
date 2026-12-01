@@ -4,7 +4,7 @@ A small neural-network decoder for the surface code, compiled into fixed-functio
 
 The network's weights are constants built into the circuit. There's no weight memory and no processor. Detection events go in, and a "logical flip / no flip" bit comes out a fixed number of clock cycles later. The goal is to match a standard matching decoder (PyMatching) on accuracy, with tens of nanoseconds of latency instead of software timescales.
 
-> **Status:** planning. No code yet. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+> **Status:** Phase 0 (setup). The Python environment and a baseline reference script exist; there's no decoder code yet. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Approach
 
@@ -27,3 +27,23 @@ The core target is distance 3 (24 detection-event inputs). Distance 5 and stream
 | Synthesis | Yosys (on macOS), Vivado (Linux/Windows only) |
 
 Everything up to synthesis estimates runs on macOS. Vivado and Vitis HLS need an x86 Linux or Windows machine.
+
+## Setup
+
+The Python environment is managed with [uv](https://docs.astral.sh/uv/) and pinned to Python 3.13:
+
+```sh
+uv sync                                  # create .venv from uv.lock
+uv run reference/baseline_numbers.py     # regenerate the baseline table in docs/PLAN.md
+```
+
+System tools, not managed by uv: `brew install gcc verilator icarus-verilog yosys openfpgaloader`.
+
+### macOS and hls4ml
+
+hls4ml's C++ emulation doesn't compile with Apple clang. Point `g++` at Homebrew GCC when running hls4ml:
+
+```sh
+mkdir -p .tools/bin && ln -sf "$(brew --prefix)/bin/g++-15" .tools/bin/g++   # once per machine
+PATH="$PWD/.tools/bin:$PATH" uv run python your_script.py
+```

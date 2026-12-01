@@ -32,7 +32,7 @@ The project should end with three results:
 
 ### Reference numbers (measured)
 
-Measured on this Mac with Stim 1.16.0 and PyMatching 2.4.0: `rotated_memory_z`, rounds = distance, all four noise knobs set to *p*, 10^6 shots, seed 1.
+Measured on this Mac with Stim 1.16.0 and PyMatching 2.4.0: `rotated_memory_z`, rounds = distance, all four noise knobs set to *p*, 10^6 shots, seed 1. To regenerate, run `uv run reference/baseline_numbers.py` ([script](../reference/baseline_numbers.py)), or without uv, install the pinned versions in [`requirements.txt`](../requirements.txt) first. The error rates and zero-event fractions are identical on Python 3.14 and in the project's Python 3.13 environment; only the timings vary.
 
 | d | p | Detectors (NN inputs) | PyMatching LER (per shot) | Shots with zero detection events | PyMatching batch throughput |
 |---|---|---|---|---|---|
@@ -55,9 +55,9 @@ This machine is an **Apple Silicon (arm64) Mac**. Vivado and Vitis are x86-64 Li
 
 | Tool | Runs on this Mac? | Used for |
 |---|---|---|
-| Stim, PyMatching, Sinter | Yes (already verified on Python 3.14) | Simulation, baseline decoder, LER sweeps |
+| Stim, PyMatching, Sinter | Yes (verified on Python 3.13 and 3.14) | Simulation, baseline decoder, LER sweeps |
 | PyTorch, Brevitas | Yes | Training, quantization-aware training |
-| hls4ml: conversion + C++ emulation | Should work (uses the system C++ compiler); **verify in Phase 0** | Bit-accurate fixed-point emulation of the HLS model |
+| hls4ml: conversion + C++ emulation | Yes, **with Homebrew GCC**; Apple clang can't compile it (see below). Verified with hls4ml 1.3.1 | Bit-accurate fixed-point emulation of the HLS model |
 | hls4ml: HLS synthesis (Vitis HLS) | **No** | Generating Verilog/IP, cycle and resource reports |
 | Verilator, Icarus Verilog, cocotb | Yes (`brew install verilator icarus-verilog`) | RTL simulation and testbenches |
 | Yosys (`synth_xilinx`, `synth_ice40`, `synth_ecp5`) | Yes | Resource estimates without Vivado |
@@ -75,7 +75,20 @@ This machine is an **Apple Silicon (arm64) Mac**. Vivado and Vitis are x86-64 Li
 
 The free **Vivado ML Standard** edition covers both the Artix-7 (Arty A7) and the Zynq-7020 (PYNQ-Z2). You can build the bitstream remotely and load it from the Mac: use `openFPGALoader` for an Arty, or copy the `.bit` and `.hwh` files to a PYNQ-Z2 over the network.
 
-**Python version:** Stim and PyMatching install on 3.14, but hls4ml, Brevitas, and QONNX often lag behind new Python releases. Pin a version all three support (probably 3.11 or 3.12) with `uv`.
+### Python environment and compiler (verified in Phase 0)
+
+- **Python 3.13**, pinned in `.python-version` and managed with uv. `uv sync` builds `.venv` from `pyproject.toml` and `uv.lock`. The dependencies are `stim pymatching sinter numpy torch brevitas qonnx onnxoptimizer hls4ml matplotlib`, plus `pytest cocotb` in the dev group.
+- **Why 3.13:** on this Mac (macOS 26), the full stack installs on both 3.13 and 3.14, and toy models run through both hls4ml routes on both. hls4ml declares support up to 3.14, but Brevitas and QONNX don't say which versions they're tested on, so the project stays one release behind the newest.
+- **hls4ml needs GCC on macOS.** hls4ml's C++ emulation (`compile()` / `predict()`) fails to build with Apple clang: its bundled fixed-point headers (`ap_types`) specialize `std::complex` in a way Apple's C++ standard library (libc++) rejects. Homebrew GCC builds it. hls4ml's build script always calls `g++`, which on a Mac is Apple clang, so for hls4ml runs put a shim first on `PATH`:
+
+  ```sh
+  mkdir -p .tools/bin && ln -sf "$(brew --prefix)/bin/g++-15" .tools/bin/g++   # once per machine; .tools/ is gitignored
+  PATH="$PWD/.tools/bin:$PATH" uv run python <script>.py
+  ```
+
+  Update the `g++-15` name when Homebrew moves to a newer GCC.
+- **hls4ml's ONNX route needs `onnxoptimizer`**, which hls4ml doesn't install on its own. It's in `pyproject.toml`.
+- **The QONNX route isn't bit-exact by default.** In the toy test (256 random binary inputs, three runs with different random weights), the largest difference between hls4ml's output with default precision settings (`fixed<16,6>`) and Brevitas's output was 0.03–0.09 per run. The cause hasn't been investigated; Phase 4 Track A has to resolve it. The PyTorch route matched the float model to within about 0.005, as expected from 16-bit fixed point.
 
 ---
 
@@ -101,9 +114,15 @@ Xilinx LUT6 counts and Lattice LUT4 counts can't be compared directly.
 
 ```
 hardwired-qec-decoder/
-├── PLAN.md
-├── README.md                 # results + how to reproduce (Phase 6)
-├── pyproject.toml            # uv-managed, pinned Python
+├── README.md                 # overview and setup; results + how to reproduce (Phase 6)
+├── docs/
+│   └── PLAN.md               # this plan
+├── pyproject.toml            # uv project and dependencies
+├── uv.lock                   # exact resolved versions (commit it)
+├── .python-version           # 3.13
+├── requirements.txt          # pinned versions for reference/, for use without uv
+├── reference/
+│   └── baseline_numbers.py   # regenerates the §2 reference table
 ├── configs/                  # YAML: code distance, rounds, p, model, quantization
 ├── qecdec/                   # Python package
 │   ├── sim.py                # Stim circuit construction + sampling
@@ -136,12 +155,12 @@ Effort estimates assume part-time work and are rough.
 
 ### Phase 0: Setup and smoke tests (2–3 days)
 
-- [ ] `git init`, `uv init`, pin a Python version. Add `stim pymatching sinter numpy torch brevitas qonnx hls4ml cocotb pytest matplotlib`.
-- [ ] `brew install verilator icarus-verilog yosys openfpgaloader`. Optionally install OSS CAD Suite for nextpnr/icestorm.
+- [x] `git init`; uv project with Python 3.13 pinned and dependencies locked in `uv.lock` (§3).
+- [ ] `brew install gcc verilator icarus-verilog yosys openfpgaloader` (GCC is needed for hls4ml's C++ emulation and is already installed on this Mac). Optionally install OSS CAD Suite for nextpnr/icestorm.
 - [ ] Smoke tests:
-  - [ ] Stim: sample a d=3 circuit, decode it with PyMatching.
+  - [x] Stim: sample a d=3 circuit, decode it with PyMatching (`reference/baseline_numbers.py`).
   - [ ] PyTorch: train a toy model.
-  - [ ] **hls4ml on macOS:** convert a toy `nn.Linear` model, then run `hls_model.compile()` and `hls_model.predict()`. If C++ emulation fails on macOS, Track A moves entirely to Linux.
+  - [x] **hls4ml on macOS:** toy models through both routes (PyTorch frontend, and Brevitas → QONNX), then `hls_model.compile()` and `hls_model.predict()`. Works with Homebrew GCC, not Apple clang. The QONNX route isn't bit-exact by default (§3).
   - [ ] Verilator: lint and simulate a toy counter. Icarus: run the same module.
 - [ ] Decide how you'll get Vivado (§3).
 
@@ -212,7 +231,7 @@ There are two tracks. **Track B is the main track because it runs entirely on th
 
 - [ ] Load the Brevitas model, export it to QONNX, and load it with hls4ml's ONNX/QONNX frontend. Fallback: use the PyTorch frontend on the float model with an `ap_fixed` precision config (post-training quantization).
 - [ ] Config: `IOType: io_parallel`, `Strategy: Latency`, `ReuseFactor: 1`. This fully unrolls the network and builds the weights in as constants. Use the **Vitis** backend; Vivado HLS is legacy.
-- [ ] Local (Mac): run `compile()` and `predict()` for bit-accurate C++ emulation, and compare against `golden.py`.
+- [ ] Local (Mac, with the GCC shim from §3): run `compile()` and `predict()` for bit-accurate C++ emulation, and get **exact** agreement with `golden.py`. With default precision settings the QONNX route wasn't exact in Phase 0 (§3), so start by checking the precision hls4ml assigns to each layer.
 - [ ] Linux: run `build(synth=True)` through Vitis HLS. Record latency (cycles), initiation interval (II), and estimated resources, and export the Verilog/IP.
 
 #### Track B: generated "hardwired" Verilog
@@ -303,7 +322,7 @@ There are two tracks. **Track B is the main track because it runs entirely on th
 | NN doesn't match PyMatching | Low at d=3, higher at d=5 | Train on more data and a mixture of *p*; use a wider first layer; try a CNN. Small NNs matching MWPM at d=3 is well documented. |
 | Quantization or pruning costs too much accuracy | Medium | Use QAT rather than post-training quantization; keep the first layer's weights or accumulator wider; prune iteratively with fine-tuning. |
 | Software and hardware disagree | Medium | `golden.py` defines exact semantics, and the exhaustive 2^24 check catches every disagreement at d=3. |
-| hls4ml quirks (QONNX import, PyTorch frontend coverage, macOS emulation) | Medium | Test in Phase 0. Track B doesn't depend on hls4ml. |
+| hls4ml quirks | Medium | Phase 0 found two: Apple clang can't build the C++ emulation (solved by using GCC), and the QONNX route isn't bit-exact by default (open, Phase 4). Track B doesn't depend on hls4ml. |
 | No Linux access for Vivado | Medium | Track B + Yosys estimates + an ECP5/iCE40 board can carry the project to M3/M4 without Vivado. |
 | Too few shots at low *p* | Low | Budget shots for ~100 failures per point and always report error bars. |
 | Scope creep (d=5, streaming) | High | Treat d=5 and streaming as stretch goals, and only start them after M3. |
