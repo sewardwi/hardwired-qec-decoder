@@ -1,0 +1,18 @@
+#!/bin/sh
+# g++ shim for hls4ml on macOS.
+#
+# hls4ml's build_lib.sh always calls plain `g++`, which on macOS is Apple clang, and
+# Apple clang can't compile hls4ml's ap_types headers. Put this directory first on
+# PATH for hls4ml runs, and it runs the newest Homebrew GCC instead:
+#
+#   PATH="$PWD/tools/macos:$PATH" uv run python <script>.py
+#
+# It looks for g++-<N> when it runs, so it keeps working after `brew upgrade gcc`.
+
+for dir in "${HOMEBREW_PREFIX:-/opt/homebrew}" /usr/local; do
+    gxx=$(ls "$dir"/bin/g++-[0-9]* 2>/dev/null | sort -t- -k2 -n | tail -n 1)
+    [ -n "$gxx" ] && exec "$gxx" "$@"
+done
+
+echo "tools/macos/g++: no Homebrew GCC found (looked for g++-<N>); run 'brew install gcc'" >&2
+exit 127

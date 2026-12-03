@@ -75,18 +75,18 @@ This machine is an **Apple Silicon (arm64) Mac**. Vivado and Vitis are x86-64 Li
 
 The free **Vivado ML Standard** edition covers both the Artix-7 (Arty A7) and the Zynq-7020 (PYNQ-Z2). Bitstreams built on the VM are loaded from the Mac: use `openFPGALoader` for an Arty, or copy the `.bit` and `.hwh` files to a PYNQ-Z2 over the network.
 
-### Python environment and compiler (verified in Phase 0)
+### Python environment, compiler and system tools (verified in Phase 0)
 
+- **System tools** (Homebrew, checked 2026-12-01): GCC 16.2.0, Verilator 5.054, Icarus Verilog 13.0, Yosys 0.71, openFPGALoader 1.2.0. `smoke/run_all.sh` checks that they're all on `PATH` and work (Phase 0, §6).
 - **Python 3.13**, pinned in `.python-version` and managed with uv. `uv sync` builds `.venv` from `pyproject.toml` and `uv.lock`. The dependencies are `stim pymatching sinter numpy torch brevitas qonnx onnxoptimizer hls4ml matplotlib`, plus `pytest cocotb` in the dev group.
 - **Why 3.13:** on this Mac (macOS 26), the full stack installs on both 3.13 and 3.14, and toy models run through both hls4ml routes on both. hls4ml declares support up to 3.14, but Brevitas and QONNX don't say which versions they're tested on, so the project stays one release behind the newest.
-- **hls4ml needs GCC on macOS.** hls4ml's C++ emulation (`compile()` / `predict()`) fails to build with Apple clang: its bundled fixed-point headers (`ap_types`) specialize `std::complex` in a way Apple's C++ standard library (libc++) rejects. Homebrew GCC builds it. hls4ml's build script always calls `g++`, which on a Mac is Apple clang, so for hls4ml runs put a shim first on `PATH`:
+- **hls4ml needs GCC on macOS.** hls4ml's C++ emulation (`compile()` / `predict()`) fails to build with Apple clang: its bundled fixed-point headers (`ap_types`) specialize `std::complex` in a way Apple's C++ standard library (libc++) rejects. Homebrew GCC builds it. hls4ml's build script always calls `g++`, which on a Mac is Apple clang, so for hls4ml runs put the repo's shim first on `PATH`:
 
   ```sh
-  mkdir -p .tools/bin && ln -sf "$(brew --prefix)/bin/g++-15" .tools/bin/g++   # once per machine; .tools/ is gitignored
-  PATH="$PWD/.tools/bin:$PATH" uv run python <script>.py
+  PATH="$PWD/tools/macos:$PATH" uv run python <script>.py
   ```
 
-  Update the `g++-15` name when Homebrew moves to a newer GCC.
+  `tools/macos/g++` runs the newest Homebrew `g++-<N>` it finds, so it keeps working after GCC upgrades. That has already happened once: Phase 0 started on GCC 15, and the `brew install` step moved it to GCC 16 and removed `g++-15`. hls4ml's emulation builds with GCC 16 as well.
 - **hls4ml's ONNX route needs `onnxoptimizer`**, which hls4ml doesn't install on its own. It's in `pyproject.toml`.
 - **The QONNX route isn't bit-exact by default.** In the toy test (256 random binary inputs, three runs with different random weights), the largest difference between hls4ml's output with default precision settings (`fixed<16,6>`) and Brevitas's output was 0.03–0.09 per run. The cause hasn't been investigated; Phase 4 Track A has to resolve it. The PyTorch route matched the float model to within about 0.005, as expected from 16-bit fixed point.
 
@@ -125,6 +125,8 @@ hardwired-qec-decoder/
 ├── requirements.txt          # pinned versions for reference/, for use without uv
 ├── reference/
 │   └── baseline_numbers.py   # regenerates the §2 reference table
+├── smoke/                    # Phase 0 toolchain smoke tests; run smoke/run_all.sh
+├── tools/macos/g++           # shim: g++ → Homebrew GCC, for hls4ml on macOS (§3)
 ├── configs/                  # YAML: code distance, rounds, p, model, quantization
 ├── qecdec/                   # Python package
 │   ├── sim.py                # Stim circuit construction + sampling
@@ -158,15 +160,15 @@ Effort estimates assume part-time work and are rough.
 ### Phase 0: Setup and smoke tests (2–3 days)
 
 - [x] `git init`; uv project with Python 3.13 pinned and dependencies locked in `uv.lock` (§3).
-- [ ] `brew install gcc verilator icarus-verilog yosys openfpgaloader` (GCC is needed for hls4ml's C++ emulation and is already installed on this Mac). Optionally install OSS CAD Suite for nextpnr/icestorm.
-- [ ] Smoke tests:
+- [x] `brew install gcc verilator icarus-verilog yosys openfpgaloader` (GCC is needed for hls4ml's C++ emulation). Installed versions are in §3. OSS CAD Suite (nextpnr/icestorm) isn't installed; it's optional and only needed for a Lattice board.
+- [x] Smoke tests, in `smoke/`. `smoke/run_all.sh` runs all of them except the Stim one, which is slower:
   - [x] Stim: sample a d=3 circuit, decode it with PyMatching (`reference/baseline_numbers.py`).
-  - [ ] PyTorch: train a toy model.
-  - [x] **hls4ml on macOS:** toy models through both routes (PyTorch frontend, and Brevitas → QONNX), then `hls_model.compile()` and `hls_model.predict()`. Works with Homebrew GCC, not Apple clang. The QONNX route isn't bit-exact by default (§3).
-  - [ ] Verilator: lint and simulate a toy counter. Icarus: run the same module.
+  - [x] PyTorch: train a toy model (`smoke/torch_toy.py`). A 24-32-1 MLP learns the parity of 3 of its 24 binary inputs, which a linear model can't. It reaches 100% test accuracy in about 0.5 s on the CPU. MPS (the Apple GPU) is available but not needed at this size.
+  - [x] **hls4ml on macOS:** toy models through both routes (PyTorch frontend, and Brevitas → QONNX), then `hls_model.compile()` and `hls_model.predict()` (`smoke/hls4ml_toy.py`). Works with Homebrew GCC (rechecked on GCC 16), not Apple clang. The QONNX route isn't bit-exact by default (§3).
+  - [x] Verilator: lint and simulate a toy counter. Icarus: run the same module. `smoke/counter.v` lints clean under `verilator -Wall`. The Verilator C++ testbench (`counter_tb.cpp`) and the Icarus testbench (`counter_tb.v`) apply the same 600-cycle stimulus, and both pass. Both also fail, with a nonzero exit, on a deliberately broken counter. Yosys `synth_xilinx` maps the counter too, and openFPGALoader has board definitions for `arty_a7_35t`, `arty_a7_100t` and `pynq_z2`.
 - [x] Decide how you'll get Vivado: a cloud x86 Linux VM, set up at the start of Phase 4 (§3, [VIVADO_CLOUD_VM.md](VIVADO_CLOUD_VM.md)).
 
-**Exit:** all smoke tests pass, and the Linux access plan is decided.
+**Exit:** all smoke tests pass, and the Linux access plan is decided. **Done (2026-12-01).**
 
 ### Phase 1: Simulation and baseline (1 week)
 

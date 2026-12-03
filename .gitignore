@@ -6,8 +6,8 @@ __pycache__/
 # Virtual environment (uv)
 .venv/
 
-# Machine-local tool shims (see README: "macOS and hls4ml")
-.tools/
+# Smoke-test build output (smoke/run_all.sh)
+smoke/build/
 
 # macOS
 .DS_Store
