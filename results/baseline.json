@@ -36,9 +36,9 @@
     "cpu_count": 10
   },
   "git": {
-    "commit": "9c036536812ec57bced86cd5e924b4fbd5036789",
-    "dirty": true
+    "commit": "9734ce5a784059d2caeaf904c2bcc1c7e76fc70f",
+    "dirty": false
   },
-  "finished": "2026-12-02T20:31:54-05:00",
-  "wall_seconds": 13.4
+  "finished": "2026-12-05T21:36:23-05:00",
+  "wall_seconds": 11.5
 }
