@@ -21,3 +21,26 @@ dev = [
     "cocotb>=2.1.0",
     "pytest>=9.2.0",
 ]
+
+# Build the repo as an installable package, so `import qecdec` works from scripts/ and tests/.
+[build-system]
+requires = ["uv_build>=0.12.17,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "qecdec"
+module-root = ""
+
+# CPU-only PyTorch on Linux (CI runners), instead of the multi-GB CUDA build.
+# macOS keeps the default PyPI package. See uv's PyTorch guide.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

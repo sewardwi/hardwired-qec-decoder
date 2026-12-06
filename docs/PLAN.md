@@ -45,7 +45,7 @@ Measured on this Mac with Stim 1.16.0 and PyMatching 2.4.0: `rotated_memory_z`, 
 | 5 | 0.5% | 120 | 1.4e-2 | 1% | 1.74 µs/shot |
 | 5 | 1.0% | 120 | 8.4e-2 | 0% | 4.10 µs/shot |
 
-The d=3 and d=5 curves cross between 0.5% and 1%, which is the expected circuit-level threshold behavior. The throughput column is the time per shot when decoding a large batch, *not* the latency of decoding a single shot. Phase 1 should reproduce this table.
+The d=3 and d=5 curves cross between 0.5% and 1%, which is the expected circuit-level threshold behavior. The throughput column is the time per shot when decoding a large batch, *not* the latency of decoding a single shot. Phase 1 reproduces it: every point agrees within error bars (|z| ≤ 1.4), and the curves cross at p ≈ 0.63% ([`results/baseline.csv`](../results/baseline.csv), [plot](../results/baseline_ler.png)).
 
 ---
 
@@ -130,11 +130,12 @@ hardwired-qec-decoder/
 ├── configs/                  # YAML: code distance, rounds, p, model, quantization
 ├── qecdec/                   # Python package
 │   ├── sim.py                # Stim circuit construction + sampling
-│   ├── baselines.py          # PyMatching (and optional lookup-table) decoders
+│   ├── baselines.py          # the shared Decoder interface; PyMatching (and optional lookup-table) decoders
 │   ├── data.py               # on-the-fly training batches, fixed test sets
 │   ├── models.py             # float + Brevitas-quantized MLPs
 │   ├── train.py
 │   ├── evaluate.py           # LER sweeps, error bars, Sinter custom-decoder wrapper
+│   ├── reference.py          # the §2 table as exact counts (tests and sweep checks)
 │   ├── golden.py             # integer-only reference model (the RTL spec)
 │   └── export.py             # integer weights, test vectors, QONNX
 ├── hw/
@@ -145,7 +146,7 @@ hardwired-qec-decoder/
 │   ├── synth/                # Yosys scripts; Vivado Tcl (non-project mode); constraints
 │   └── harness/              # on-board measurement harness (BRAM vectors, counters, UART/AXI)
 ├── tests/                    # pytest: sim sanity, golden == quantized model, etc.
-├── scripts/                  # sweeps, plotting
+├── scripts/                  # sweeps, plotting (baseline_sweep.py: Phase 1)
 └── results/                  # CSVs, plots, synthesis/timing reports (small files only)
 ```
 
@@ -172,7 +173,7 @@ Effort estimates assume part-time work and are rough.
 
 ### Phase 1: Simulation and baseline (1 week)
 
-- [ ] `sim.py`: `make_circuit(d, rounds, p)` and `sample(circuit, shots, seed)`, returning detection events (bool, shape `[shots, n_det]`) and observable flips:
+- [x] `sim.py`: `make_circuit(d, rounds, p)` and `sample(circuit, shots, seed)`, returning detection events (bool, shape `[shots, n_det]`) and observable flips:
 
   ```python
   circuit = stim.Circuit.generated(
@@ -182,22 +183,24 @@ Effort estimates assume part-time work and are rough.
   dets, obs = circuit.compile_detector_sampler(seed=seed).sample(
       shots, separate_observables=True)
   ```
-- [ ] `baselines.py`: PyMatching built from `circuit.detector_error_model(decompose_errors=True)`.
-- [ ] `evaluate.py`:
+  Also `detector_error_model(circuit)`, built exactly the way Sinter builds it (`decompose_errors=True, approximate_disjoint_errors=True`; identical to plain `decompose_errors=True` for these circuits), so both evaluation paths decode with the same model. `sample` returns the observable as shape `[shots]`, since there's one observable.
+- [x] `baselines.py`: PyMatching built from `circuit.detector_error_model(decompose_errors=True)`. Every decoder shares one interface: a factory builds it from the DEM, and `decode_batch` maps bool `[shots, n_det]` to bool `[shots]`. The Phase 2 NN implements the same interface, so it goes through the same evaluation code.
+- [x] `evaluate.py`:
   - LER per shot, with binomial (Wilson) error bars.
   - LER per round: ε = (1 − (1 − 2·P_L)^(1/r)) / 2.
   - Use Sinter for parallel sweeps. Wrap the NN decoder as a custom `sinter.Decoder` later, so every decoder goes through the same evaluation path.
-- [ ] Budget shots so each data point has about 100 or more logical failures. For example, P_L ≈ 1e-4 needs about 10^6 shots. Stim samples 10^6 d=3 shots in under 0.1 s, so data generation is never the bottleneck.
-- [ ] Reproduce the reference table (§2) and plot LER vs. p for d=3 and d=5.
-- [ ] **Tests and CI.** Add `tests/` with pytest checks for `sim.py`, `baselines.py` and `evaluate.py`: detector counts, output shapes, and PyMatching's LER against the §2 table. Add a GitHub Actions workflow, `.github/workflows/ci.yml`, that installs uv with the `astral-sh/setup-uv` action and runs `uv sync --locked` and `uv run pytest` on every pull request and every push to `main`.
+  - **Done as two paths.** `sweep()` runs Sinter, with every decoder (PyMatching included) passed through the `SinterDecoder` adapter. Sinter takes no seed, so sweeps reproduce within error bars, not exactly. `evaluate()` is seeded: it samples one set of shots and decodes it with every decoder, for tests and same-shot comparisons (Phase 2). Also: `two_proportion_z` (comparing LERs across runs and machines), `crossing_point` (threshold estimate), and `shots_for_failures`.
+- [x] Budget shots so each data point has about 100 or more logical failures. For example, P_L ≈ 1e-4 needs about 10^6 shots. Stim samples 10^6 d=3 shots in under 0.1 s, so data generation is never the bottleneck. Sinter is fast enough that the sweep defaults to **10,000 failures per point** (±2%), capped at 10^8 shots. The full d=3/d=5 sweep (12 points, up to 9×10^7 shots for d=5 at 0.1%) takes about 15 s on this Mac.
+- [x] Reproduce the reference table (§2) and plot LER vs. p for d=3 and d=5: `uv run scripts/baseline_sweep.py`. It writes the CSV, a JSON record of the run (settings, package versions, machine, git commit), and the plot, then checks both exit criteria and exits nonzero if either fails. Result: all 8 shared points agree with §2 (|z| ≤ 1.4), and the curves cross at p ≈ 0.63%.
+- [ ] **Tests and CI.** *Written and passing locally (39 tests, about 4 s); waiting on the first green run on GitHub, then the branch rule.* Add `tests/` with pytest checks for `sim.py`, `baselines.py` and `evaluate.py`: detector counts, output shapes, and PyMatching's LER against the §2 table. Add a GitHub Actions workflow, `.github/workflows/ci.yml`, that installs uv with the `astral-sh/setup-uv` action and runs `uv sync --locked` and `uv run pytest` on every pull request and every push to `main`.
   - **Compare LERs within error bars, not exactly.** CI runs on x86 Linux, and Stim's seeded samples differ across CPU architectures. The §2 table came from an arm64 Mac.
   - **Use CPU-only PyTorch on Linux.** By default, `torch` on Linux pulls in the multi-GB CUDA build. In `pyproject.toml`, point it at PyTorch's CPU package index for Linux only (a `[tool.uv.sources]` entry with an explicit `pytorch-cpu` index, as in uv's PyTorch guide), and keep the default package on macOS.
   - **Keep the run to a few minutes:** use enough shots for tight error bars, and no more.
   - **Then switch workflows.** Once CI passes, add a GitHub branch rule that requires it before merging into `main`. From then on, work on branches and merge through pull requests.
   - **Later phases add their own checks:** the golden model vs. the quantized model (Phase 3), and Verilator/Icarus RTL tests (Phase 4; install `verilator` and `iverilog` on the runner with `apt`). hls4ml's C++ emulation works on the Linux runner without the GCC shim, because `g++` there is GCC.
-- [ ] Optional: a code-capacity lookup-table decoder (perfect measurements) to build intuition.
+- [ ] Optional: a code-capacity lookup-table decoder (perfect measurements) to build intuition. Not done; skip unless Phase 2 needs it.
 
-**Deliverable:** `results/baseline_ler.png` and `results/baseline.csv`.
+**Deliverable:** `results/baseline_ler.png` and `results/baseline.csv` (plus `results/baseline.json`, the run record).
 **Exit:** the curves match the reference table, the d=3 and d=5 curves cross between 0.5% and 1%, and CI runs the tests on every pull request.
 
 ### Phase 2: Float NN decoder (2 weeks)
