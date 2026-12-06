@@ -27,7 +27,7 @@ The project should end with three results:
 ## 2. Why this is interesting
 
 - **The latency budget is real.** Superconducting qubits run a syndrome round about every 1 µs. If the decoder is slower than the syndrome rate, a backlog builds up. FPGA logic gives a fixed latency of tens of nanoseconds with no variation. Software decoders are fast on average, but their latency varies and the data has to travel to and from the CPU.
-- **A lookup table doesn't scale.** At distance 3 with 3 noisy rounds there are 24 detection-event bits, so a full table needs 2^24 ≈ 16.7M entries. At distance 5 with 5 rounds there are 120 bits, and a table is impossible. A neural network acts as a compressed version of that table.
+- **A lookup table doesn't scale.** At distance 3 with 3 noisy rounds there are 24 detection-event bits, so a full table needs 2^24 ≈ 16.7M entries. Even at one bit per entry that's 16.8 Mbit, about 3.4× the on-chip block RAM of the largest board considered (4.9 Mbit on the PYNQ-Z2 and Arty A7-100T). A table of only the common inputs is smaller, but it then needs a second decoder for the rest. At distance 5 with 5 rounds there are 120 bits, and a table is impossible. A neural network acts as a compressed version of that table.
 - **The hardware is cheaper than it looks.** The inputs are binary, so the first layer needs no multipliers: each neuron just adds the weights of the detectors that fired. Multiplying by a low-bit constant weight becomes shift-and-add, and weights pruned to zero take no logic at all.
 
 ### Reference numbers (measured)
@@ -46,6 +46,36 @@ Measured on this Mac with Stim 1.16.0 and PyMatching 2.4.0: `rotated_memory_z`, 
 | 5 | 1.0% | 120 | 8.4e-2 | 0% | 4.10 µs/shot |
 
 The d=3 and d=5 curves cross between 0.5% and 1%, which is the expected circuit-level threshold behavior. The throughput column is the time per shot when decoding a large batch, *not* the latency of decoding a single shot. Phase 1 reproduces it: every point agrees within error bars (|z| ≤ 2.2), and the curves cross at p ≈ 0.62% ([`results/baseline.csv`](../results/baseline.csv), [plot](../results/baseline_ler.png)).
+
+### Headroom above PyMatching (measured)
+
+Two more reference decoders, measured on 2026-12-05 with the same circuits and package versions as the table above. These came from one-off scripts. Phase 2 adds both decoders to `qecdec/` and regenerates the numbers.
+
+**Correlated matching** is PyMatching with `enable_correlations=True`. It uses the correlations between X- and Z-type detection events that plain matching ignores. Both decoders saw the same shots: seed 7, with enough shots for about 3,000 plain-matching failures, capped at 5×10^6. A positive paired z means correlated matching is better.
+
+| d | p | Plain LER | Correlated LER | Correlated ÷ plain | Paired z |
+|---|---|---|---|---|---|
+| 3 | 0.1% | 7.66e-4 | 1.12e-3 | 1.46 | −25.0 |
+| 3 | 0.3% | 6.44e-3 | 6.95e-3 | 1.08 | −5.9 |
+| 3 | 0.5% | 1.72e-2 | 1.65e-2 | 0.96 | +3.8 |
+| 3 | 1.0% | 5.80e-2 | 5.79e-2 | 1.00 | +0.3 |
+| 5 | 0.1% | 1.32e-4 | 1.09e-4 | 0.83 | +4.6 |
+| 5 | 0.3% | 3.26e-3 | 2.33e-3 | 0.71 | +18.4 |
+| 5 | 0.5% | 1.41e-2 | 1.08e-2 | 0.77 | +15.9 |
+| 5 | 1.0% | 8.49e-2 | 7.53e-2 | 0.89 | +8.2 |
+
+At d=3, correlated matching is *worse* at p ≤ 0.3% and no different at 0.5–1% (|z| < 4), so it isn't a stronger d=3 baseline. Why it hurts at d=3 hasn't been investigated. At d=5 it's 11–29% better at every *p*, so it's the extra reference for d=5. In software it's also 2–3× slower than plain matching.
+
+**Lookup table (d=3 only).** For each *p*, sample 10^8 training shots (seed 1000) and map each of the 2^24 possible inputs to the observable value seen most often with it. Inputs never seen in training (0.02–0.56% of test shots) fall back to correlated matching. The table and PyMatching are scored on the same independent test shots: seed 2000, with enough shots for about 5,000 PyMatching failures, capped at 5×10^6.
+
+| p | PyMatching LER | Lookup-table LER | Lower by | Distinct inputs seen in training |
+|---|---|---|---|---|
+| 0.1% | 7.85e-4 | 6.34e-4 | 19% | 36,103 |
+| 0.3% | 6.61e-3 | 5.59e-3 | 15% | 174,705 |
+| 0.5% | 1.69e-2 | 1.44e-2 | 15% | 385,965 |
+| 1.0% | 5.87e-2 | 5.26e-2 | 10% | 1,219,923 |
+
+Every difference is significant: z = 5.5–9, computed unpaired, which understates it. The table is a real decoder scored on shots it never saw, so its LER is an upper bound on the best achievable LER. An optimal d=3 decoder is therefore at least 10–19% better than PyMatching, and that's the headroom the NN can aim for in Phase 2. The method stops at d=3, because d=5 has 2^120 possible inputs.
 
 ---
 
@@ -130,7 +160,7 @@ hardwired-qec-decoder/
 ├── configs/                  # YAML: code distance, rounds, p, model, quantization
 ├── qecdec/                   # Python package
 │   ├── sim.py                # Stim circuit construction + sampling
-│   ├── baselines.py          # the shared Decoder interface; PyMatching (and optional lookup-table) decoders
+│   ├── baselines.py          # the shared Decoder interface; PyMatching, correlated matching (d=5), d=3 lookup table
 │   ├── data.py               # on-the-fly training batches, fixed test sets
 │   ├── models.py             # float + Brevitas-quantized MLPs
 │   ├── train.py
@@ -198,7 +228,7 @@ Effort estimates assume part-time work and are rough.
   - **Keep the run to a few minutes:** use enough shots for tight error bars, and no more.
   - **Then switch workflows.** Once CI passes, add a GitHub branch rule that requires it before merging into `main`. From then on, work on branches and merge through pull requests. *Done: the "Protect main" ruleset requires a pull request and a passing `pytest` check (from GitHub Actions) before merging, and blocks force pushes and deleting `main`. Repo admins can bypass it.*
   - **Later phases add their own checks:** the golden model vs. the quantized model (Phase 3), and Verilator/Icarus RTL tests (Phase 4; install `verilator` and `iverilog` on the runner with `apt`). hls4ml's C++ emulation works on the Linux runner without the GCC shim, because `g++` there is GCC.
-- [ ] Optional: a code-capacity lookup-table decoder (perfect measurements) to build intuition. Not done; skip unless Phase 2 needs it.
+- ~~Optional: a code-capacity lookup-table decoder (perfect measurements) to build intuition.~~ **Dropped (2026-12-05).** With perfect measurements, the d=3 table has only 16 entries, and nothing from it carries over to the 24-input circuit-level problem. A lookup table over the real d=3 inputs is far more useful. It moved to Phase 2 as the accuracy ceiling (§2, "Headroom above PyMatching").
 
 **Deliverable:** `results/baseline_ler.png` and `results/baseline.csv` (plus `results/baseline.json`, the run record).
 **Exit:** the curves match the reference table, the d=3 and d=5 curves cross between 0.5% and 1%, and CI runs the tests on every pull request. **Done (2026-12-05).**
@@ -206,7 +236,10 @@ Effort estimates assume part-time work and are rough.
 ### Phase 2: Float NN decoder (2 weeks)
 
 - [ ] **Input:** 24 detection-event bits (d=3, r=3) as 0/1 floats. **Output:** one logit for "observable flipped", trained with binary cross-entropy loss. In hardware, the output is just the sign of the logit, so no sigmoid is needed.
-- [ ] **Data:** generate fresh Stim batches every training step, which gives an effectively infinite dataset with no overfitting. Keep a fixed held-out test set for each *p*, and score PyMatching and the NN on the same shots.
+- [ ] **Data:** generate fresh Stim batches every training step, which gives an effectively infinite dataset with no overfitting. Keep a fixed held-out test set for each *p*, and score PyMatching, the lookup table and the NN on the same shots.
+- [ ] **Reference decoders** in `baselines.py`, measured in §2 ("Headroom above PyMatching"):
+  - **d=3 lookup table, the accuracy ceiling.** For each *p*, map each of the 2^24 inputs to its most common observable value over 10^8 training shots, with matching as the fallback for inputs not seen in training. Its training shots must be independent of the test sets. It's a reference line on the plot, not a hardware candidate: the full table doesn't fit on-chip (§2).
+  - **Correlated matching, d=5 only.** PyMatching with `enable_correlations=True`. At d=5 it's 11–29% better than plain matching. At d=3 it's no better, and worse at low *p*, so plain PyMatching stays the d=3 target.
 - [ ] **Training distribution:** at p = 0.1%, 84% of d=3 shots have no detection events and are trivially "no flip". Training only at low *p* wastes most of the compute. Compare two setups:
   - (a) train at a single *p* around 0.5%
   - (b) train on a mixture of *p* from 0.1% to 1%
@@ -216,8 +249,8 @@ Effort estimates assume part-time work and are rough.
 - [ ] Unit test: the all-zero input, the most common input in practice, must predict "no flip".
 - [ ] Optional: a small CNN that uses the lattice structure, with rounds as channels. This matters more at d=5. hls4ml supports Conv1D/Conv2D but not 3D convolution.
 
-**Target:** at d=3, match PyMatching within error bars for p from 0.1% to 0.5%. A d=3 NN *can* slightly beat matching, because it can use the correlations between X- and Z-type detection events that matching throws away. Don't promise that result in advance.
-**Deliverable:** `results/nn_float_ler.png` and a table of model size vs. LER.
+**Target:** at d=3, match PyMatching within error bars for p from 0.1% to 0.5%. There's room to do better: the lookup table is 10–19% below PyMatching (§2), so the best possible d=3 decoder is at least that good. A NN can capture some of that gap by using the correlations between X- and Z-type detection events that matching throws away. Report where each model lands between PyMatching and the lookup table, but don't promise to beat PyMatching in advance.
+**Deliverable:** `results/nn_float_ler.png`, with PyMatching and the lookup-table ceiling on the same axes, and a table of model size vs. LER.
 **Exit:** the smallest float model that meets the target.
 
 ### Phase 3: Quantize, prune, and build the golden model (1–2 weeks)
@@ -300,7 +333,7 @@ There are two tracks. **Track B is the main track because it runs entirely on th
 
 - [ ] README covering the problem, method, results, and exact reproduction commands.
 - [ ] Plots:
-  - LER vs. *p* (PyMatching, float NN, quantized NN = hardware)
+  - LER vs. *p* (PyMatching, the d=3 lookup-table ceiling, float NN, quantized NN = hardware)
   - LER vs. LUTs (Pareto)
   - latency comparison
 - [ ] Put the latency in context: FPGA ns vs. the 1 µs syndrome round, and vs. PyMatching's batch CPU throughput, which is not the same thing as single-shot latency.
