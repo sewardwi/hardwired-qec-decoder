@@ -6,7 +6,7 @@ A small neural-network decoder for the surface code, compiled into fixed-functio
 
 The network's weights are constants built into the circuit. There's no weight memory and no processor. Detection events go in, and a "logical flip / no flip" bit comes out a fixed number of clock cycles later. The goal is to match a standard matching decoder (PyMatching) on accuracy, with tens of nanoseconds of latency instead of software timescales.
 
-> **Status:** Phase 1 (simulation and baseline). The Stim simulation, the PyMatching baseline, and the evaluation code are in [`qecdec/`](qecdec/), with tests in [`tests/`](tests/) that run in CI on every push and pull request. The baseline reproduces the reference numbers (below). The NN decoder (Phase 2) is next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+> **Status:** Phase 1 (simulation and baseline) is done. The Stim simulation, the PyMatching baseline, and the evaluation code are in [`qecdec/`](qecdec/), with tests in [`tests/`](tests/) that run in CI on every push and pull request. The baseline reproduces the reference numbers (below). The NN decoder (Phase 2) is next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Approach
 
