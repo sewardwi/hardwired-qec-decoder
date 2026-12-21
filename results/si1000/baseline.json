@@ -34,14 +34,14 @@
     "numpy": "2.5.5"
   },
   "machine": {
-    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
     "arch": "arm64",
     "cpu_count": 10
   },
   "git": {
-    "commit": "11be5a80b489f91d94ae57ed5bbe0378a6eef79c",
-    "dirty": true
+    "commit": "ec907727edb3b13e175d28325ef81013bce94961",
+    "dirty": false
   },
-  "finished": "2026-12-06T23:10:44-05:00",
-  "wall_seconds": 19.5
+  "finished": "2026-12-20T19:19:22-05:00",
+  "wall_seconds": 49.3
 }

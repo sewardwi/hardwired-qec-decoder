@@ -20,7 +20,7 @@ The core target is distance 3 (24 detection-event inputs). Distance 5 and stream
 
 ## Baseline
 
-PyMatching's logical error rate (the accuracy target for the NN) for the rotated surface code under SI1000 noise, with as many rounds as the code distance. Here p is the two-qubit gate error; today's superconducting chips sit at about p = 0.15–0.3%. The d=3 and d=5 curves cross at p ≈ 0.48%, inside the 0.3–0.5% threshold reported for this noise model. Data: [`results/si1000/baseline.csv`](results/si1000/baseline.csv); the uniform-noise version is in [`results/uniform/`](results/uniform/).
+PyMatching's logical error rate (the accuracy target for the NN) for the rotated surface code under SI1000 noise, with as many rounds as the code distance. Here p is the two-qubit gate error; today's superconducting chips sit at about p = 0.15–0.3%. The d=3 and d=5 curves cross at p ≈ 0.49%, inside the 0.3–0.5% threshold reported for this noise model. Data: [`results/si1000/baseline.csv`](results/si1000/baseline.csv); the uniform-noise version is in [`results/uniform/`](results/uniform/).
 
 ![PyMatching logical error rate vs. SI1000 noise strength, d = 3 and 5](results/si1000/baseline_ler.png)
 
