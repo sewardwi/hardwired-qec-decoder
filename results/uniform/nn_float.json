@@ -92,7 +92,7 @@
     "d3-uniform-w16x3-p0.5",
     "d3-uniform-w32x2-p0.5"
   ],
-  "phase3_rule": "the chosen model, plus the 2 smallest others with LER at most 0.95x PyMatching's at every target p",
+  "phase3_rule": "the chosen model, plus the 2 smallest other architectures with LER at most 0.95x PyMatching's at every target p, each in its better training setup",
   "best": "d3-uniform-w128x3-p0.5",
   "versions": {
     "python": "3.13.15",
@@ -102,16 +102,16 @@
     "numpy": "2.5.5"
   },
   "machine": {
-    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
     "arch": "arm64",
     "cpu_count": 10
   },
   "git": {
-    "commit": "11be5a80b489f91d94ae57ed5bbe0378a6eef79c",
-    "dirty": true
+    "commit": "b19d1feca48502e5f350b666cbedb63fcd5cbca1",
+    "dirty": false
   },
-  "finished": "2026-12-06T23:29:27-05:00",
-  "models_trained_this_run": 24,
-  "train_wall_seconds": 503.2,
-  "wall_seconds": 524.4
+  "finished": "2026-12-20T19:26:09-05:00",
+  "models_trained_this_run": 0,
+  "train_wall_seconds": 0.0,
+  "wall_seconds": 23.9
 }
