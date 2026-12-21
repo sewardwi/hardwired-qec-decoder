@@ -1,0 +1,47 @@
+{
+  "script": "scripts/baseline_sweep.py",
+  "argv": [],
+  "settings": {
+    "noise": "si1000",
+    "ds": [
+      3,
+      5
+    ],
+    "ps": [
+      0.0005,
+      0.001,
+      0.0015,
+      0.002,
+      0.003,
+      0.005,
+      0.007
+    ],
+    "max_errors": 10000,
+    "max_shots": 100000000,
+    "workers": 10,
+    "out_dir": "results/si1000"
+  },
+  "experiment": "stim surface_code:rotated_memory_z, rounds = d",
+  "noise": "si1000",
+  "decoder": "PyMatching from detector_error_model(decompose_errors=True), via sinter",
+  "seed": null,
+  "seed_note": "Sinter takes no seed; rerunning reproduces within error bars, not exactly.",
+  "versions": {
+    "python": "3.13.15",
+    "stim": "1.16.0",
+    "pymatching": "2.4.0",
+    "sinter": "1.16.0",
+    "numpy": "2.5.5"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "arch": "arm64",
+    "cpu_count": 10
+  },
+  "git": {
+    "commit": "11be5a80b489f91d94ae57ed5bbe0378a6eef79c",
+    "dirty": true
+  },
+  "finished": "2026-12-06T23:10:44-05:00",
+  "wall_seconds": 19.5
+}
