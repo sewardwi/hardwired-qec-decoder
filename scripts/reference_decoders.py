@@ -8,7 +8,7 @@
 
 Writes results/<noise>/reference_decoders.csv and prints both tables.
 
-    uv run scripts/reference_decoders.py                  # SI1000
+    uv run scripts/reference_decoders.py                  # the default noise model
     uv run scripts/reference_decoders.py --noise uniform  # the §2 tables
 """
 
@@ -21,12 +21,12 @@ from qecdec.baselines import CorrelatedMatchingDecoder, LookupTableDecoder, PyMa
 from qecdec.data import EXPERIMENTS, fixed_shots
 from qecdec.evaluate import decode_shots, paired_z
 from qecdec.reference import REFERENCE_FAILURES, REFERENCE_SHOTS
-from qecdec.sim import NOISE_MODELS, detector_error_model, make_circuit, sample
+from qecdec.sim import DEFAULT_NOISE, NOISE_MODELS, detector_error_model, make_circuit, sample
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--noise", choices=NOISE_MODELS, default="si1000")
+    ap.add_argument("--noise", choices=NOISE_MODELS, default=DEFAULT_NOISE)
     ap.add_argument("--lut-shots", type=lambda s: int(float(s)), default=10**8)
     ap.add_argument("--cache-dir", type=Path, default=Path(".cache/lut"))
     ap.add_argument("--out", type=Path, help="default results/<noise>/reference_decoders.csv")

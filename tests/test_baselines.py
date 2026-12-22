@@ -54,6 +54,8 @@ def test_pymatching_ler_matches_reference(noise, d, p):
 @pytest.mark.parametrize("noise, below, above", [
     ("uniform", 0.005, 0.01),  # the curves cross between 0.5% and 1% (Phase 1 exit)
     ("si1000", 0.003, 0.007),  # SI1000 surface-code threshold: 0.3-0.5% (Gidney et al.)
+    ("si1000-cz", 0.003, 0.007),
+    ("si1000-cz-var", 0.003, 0.007),
 ])
 def test_threshold_crossing(noise, below, above):
     # Below threshold the larger code is better; above it, worse.

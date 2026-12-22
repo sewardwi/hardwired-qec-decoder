@@ -6,7 +6,23 @@ import stim
 
 from qecdec.evaluate import two_proportion_z
 from qecdec.reference import REFERENCE_SHOTS, REFERENCE_TRIVIAL
-from qecdec.sim import NOISE_MODELS, detector_error_model, make_circuit, sample, si1000
+from qecdec.sim import (
+    DEVICE,
+    NOISE_MODELS,
+    Variation,
+    cz_native,
+    detector_error_model,
+    make_circuit,
+    sample,
+    si1000,
+)
+
+NOISE_CHANNELS = ("DEPOLARIZE1", "DEPOLARIZE2", "X_ERROR")
+
+
+def generated(d: int, rounds: int) -> stim.Circuit:
+    return stim.Circuit.generated("surface_code:rotated_memory_z", distance=d,
+                                  rounds=rounds).flattened()
 
 Z_MAX = 4.0  # |z| above this is a real mismatch, not noise (false alarm ~6e-5 per check)
 
@@ -81,16 +97,19 @@ def test_trivial_fraction_matches_reference(noise, d, p):
 
 
 def test_si1000_keeps_the_noiseless_circuit():
-    base = stim.Circuit.generated("surface_code:rotated_memory_z", distance=3, rounds=3)
-    assert make_circuit(3, 3, 0.002).without_noise() == base.flattened()
+    base = generated(3, 3)
+    assert make_circuit(3, 3, 0.002, "si1000").without_noise() == base
+    assert make_circuit(3, 3, 0.002, "si1000-cz").without_noise() == cz_native(base)
+    assert make_circuit(3, 3, 0.002, "si1000-cz-var").without_noise() == cz_native(base)
 
 
+@pytest.mark.parametrize("gates", ["cx", "cz"])
 @pytest.mark.parametrize("d, rounds", [(3, 3), (5, 2)])
-def test_si1000_noise_on_every_qubit_in_every_moment(d, rounds):
+def test_si1000_noise_on_every_qubit_in_every_moment(d, rounds, gates):
     # Re-derive the rules of Gidney et al. (2021), Table 1, moment by moment, and check that
     # each qubit gets exactly the noise its role calls for, and nothing else.
     p = 0.002
-    base = stim.Circuit.generated("surface_code:rotated_memory_z", distance=d, rounds=rounds)
+    base = generated(d, rounds) if gates == "cx" else cz_native(generated(d, rounds))
     noisy = si1000(base, p)
     qubits = sorted(set(noisy.get_final_qubit_coordinates()))
 
@@ -115,7 +134,7 @@ def test_si1000_noise_on_every_qubit_in_every_moment(d, rounds):
                     # Order matters for measurement: the 5p flip must come before it.
                     when = "after" if q in seen_measure else "before"
                     got[q].append((inst.name, ratio, when if inst.name == "X_ERROR" else ""))
-            elif inst.name in ("M", "MR", "R", "H", "CX"):
+            elif inst.name in ("M", "MR", "R", "H", "CX", "CZ"):
                 for q in targets:
                     role[q] = inst.name
                 if inst.name in ("M", "MR", "R"):
@@ -126,6 +145,7 @@ def test_si1000_noise_on_every_qubit_in_every_moment(d, rounds):
         for q in qubits:
             expected = {
                 "CX": [("DEPOLARIZE2", 1.0, "")],
+                "CZ": [("DEPOLARIZE2", 1.0, "")],
                 "H": [("DEPOLARIZE1", 0.1, "")],
                 "R": [("X_ERROR", 2.0, "after")],
                 "M": [("X_ERROR", 5.0, "before")],
@@ -136,4 +156,93 @@ def test_si1000_noise_on_every_qubit_in_every_moment(d, rounds):
             assert sorted(got[q]) == sorted(expected), (q, role.get(q), moment)
             checked += 1
     assert checked == len(qubits) * sum(1 for m in moments if any(
-        i.name in ("M", "MR", "R", "H", "CX") for i in m))
+        i.name in ("M", "MR", "R", "H", "CX", "CZ") for i in m))
+
+
+# --- CZ-native circuits ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("d, rounds", [(3, 3), (5, 2)])
+def test_cz_native_is_exactly_equivalent(d, rounds):
+    base = generated(d, rounds)
+    cz = cz_native(base)
+    names = {inst.name for inst in cz}
+    assert "CZ" in names and not names & {"CX", "CNOT"}
+    assert cz.num_measurements == base.num_measurements
+    assert cz.num_detectors == base.num_detectors and cz.num_observables == 1
+    # Same stabilizer flows, measurement record by measurement record: the two circuits do
+    # exactly the same thing.
+    assert cz.has_all_flows(base.flow_generators())
+    assert base.has_all_flows(cz.flow_generators())
+
+
+def test_cz_native_flow_check_catches_a_missing_hadamard():
+    base = generated(3, 3)
+    cz = cz_native(base)
+    broken = stim.Circuit()
+    dropped = False
+    for inst in cz:
+        if inst.name == "H" and not dropped:
+            dropped = True
+            continue
+        broken.append(inst)
+    assert dropped and not broken.has_all_flows(base.flow_generators())
+
+
+def test_cz_native_moments_hold_one_kind_of_gate():
+    # SI1000 assigns idle noise moment by moment, so gates and measurements mustn't mix.
+    for moment in str(cz_native(generated(3, 3))).split("TICK"):
+        names = {line.split()[0].split("(")[0] for line in moment.strip().splitlines()}
+        gates = names - {"DETECTOR", "OBSERVABLE_INCLUDE", "QUBIT_COORDS", "SHIFT_COORDS"}
+        assert len(gates) <= 1 or gates <= {"M", "MR"}, gates
+
+
+# --- Qubit-to-qubit variation -----------------------------------------------------------
+
+
+def test_variation_multipliers():
+    two_qubit = np.array([DEVICE.factor("two_qubit", q, q + 1) for q in range(20_000)])
+    assert two_qubit.mean() == pytest.approx(1.0, abs=0.02)
+    assert two_qubit.std() / two_qubit.mean() == pytest.approx(0.55, abs=0.03)
+    coherence = np.array([DEVICE.factor("coherence", q) for q in range(20_000)])
+    assert coherence.std() / coherence.mean() == pytest.approx(0.19, abs=0.01)
+    assert DEVICE.factor("measure", 7) == Variation().factor("measure", 7)  # a fixed chip
+    assert DEVICE.factor("two_qubit", 3, 5) == DEVICE.factor("two_qubit", 5, 3)  # a pair
+    assert DEVICE.factor("measure", 7) != DEVICE.factor("reset", 7)  # independent draws
+    assert Variation(seed=1).factor("measure", 7) != DEVICE.factor("measure", 7)
+
+
+def test_si1000_variation_scales_each_rate_by_its_multiplier():
+    p = 0.002
+    base = cz_native(generated(3, 2))
+    nominal, varied = si1000(base, p), si1000(base, p, variation=DEVICE)
+    assert varied.without_noise() == nominal.without_noise() == base
+
+    def rates(circuit):
+        # (moment, channel, qubits, before/after a measurement of them) -> rates
+        out, moment, measured = collections.defaultdict(list), 0, set()
+        for inst in circuit:
+            targets = [t.value for t in inst.targets_copy()]
+            if inst.name == "TICK":
+                moment, measured = moment + 1, set()
+            elif inst.name in ("M", "MR"):
+                measured.update(targets)
+            elif inst.name in NOISE_CHANNELS:
+                arity = 2 if inst.name == "DEPOLARIZE2" else 1
+                for i in range(0, len(targets), arity):
+                    group = tuple(targets[i:i + arity])
+                    when = "after" if set(group) & measured else "before"
+                    out[moment, inst.name, group, when].append(inst.gate_args_copy()[0])
+        return out
+
+    kind = {("DEPOLARIZE2", 1.0): "two_qubit", ("X_ERROR", 5.0): "measure",
+            ("X_ERROR", 2.0): "reset", ("DEPOLARIZE1", 0.1): "coherence",
+            ("DEPOLARIZE1", 2.0): "coherence"}
+    by_nominal, by_varied = rates(nominal), rates(varied)
+    assert by_nominal.keys() == by_varied.keys()
+    for key, nominal_rates in by_nominal.items():
+        _, name, group, _ = key
+        # Only idle + resonator idle stack on one key, and they share the coherence factor.
+        for r0, r1 in zip(sorted(nominal_rates), sorted(by_varied[key])):
+            factor = DEVICE.factor(kind[name, round(r0 / p, 6)], *group)
+            assert r1 == pytest.approx(min(0.5, r0 * factor))

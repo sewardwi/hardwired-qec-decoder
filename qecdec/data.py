@@ -20,7 +20,7 @@ import numpy as np
 import stim
 import torch
 
-from qecdec.sim import detector_error_model, make_circuit, sample
+from qecdec.sim import DEFAULT_NOISE, detector_error_model, make_circuit, sample
 
 
 @dataclass(frozen=True)
@@ -45,10 +45,10 @@ class Experiment:
 
 
 EXPERIMENTS = {
-    # The main model. Today's superconducting chips sit at about p = 0.15-0.3% (Willow:
-    # measurement error 0.77% = 5p at p = 0.15%; CZ error 0.33%), and the d=3/d=5
-    # threshold is about 0.5%, so the target range runs from next-generation hardware
-    # (0.05%) to today's (0.3%).
+    # The SI1000 models (all three circuits share these settings). Today's superconducting
+    # chips sit at about p = 0.15-0.3% (Willow: measurement error 0.77% = 5p at p = 0.15%;
+    # CZ error 0.33%), and the d=3/d=5 threshold is about 0.5%, so the target range runs
+    # from next-generation hardware (0.05%) to today's (0.3%).
     "si1000": Experiment(
         test_shots={0.0005: 8_000_000, 0.001: 2_000_000, 0.0015: 1_000_000,
                     0.002: 600_000, 0.003: 300_000, 0.005: 120_000},
@@ -65,9 +65,10 @@ EXPERIMENTS = {
         mixture=(0.001, 0.01),
     ),
 }
+EXPERIMENTS["si1000-cz"] = EXPERIMENTS["si1000-cz-var"] = EXPERIMENTS["si1000"]
 
 
-def shot_seed(split: str, d: int, rounds: int, p: float, noise: str = "si1000") -> int:
+def shot_seed(split: str, d: int, rounds: int, p: float, noise: str = DEFAULT_NOISE) -> int:
     """Fixed 64-bit seed for one fixed shot set, e.g. split="test"."""
     # Uniform-noise sets keep the seeds they had before SI1000 was added, so results
     # recorded then still reproduce exactly.
@@ -90,7 +91,7 @@ class ShotSet:
     obs: np.ndarray  # bool [shots]
 
 
-def fixed_shots(d: int, p: float, shots: int | None = None, *, noise: str = "si1000",
+def fixed_shots(d: int, p: float, shots: int | None = None, *, noise: str = DEFAULT_NOISE,
                 rounds: int | None = None, split: str = "test") -> ShotSet:
     """The fixed test set for (noise, d, rounds, p).
 
@@ -116,7 +117,8 @@ class TrainStream:
     """
 
     def __init__(self, d: int, ps: Sequence[float], *, batch: int, seed: int,
-                 noise: str = "si1000", rounds: int | None = None, chunk_shots: int = 2**20):
+                 noise: str = DEFAULT_NOISE, rounds: int | None = None,
+                 chunk_shots: int = 2**20):
         if not ps:
             raise ValueError("need at least one p")
         rounds = d if rounds is None else rounds

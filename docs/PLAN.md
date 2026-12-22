@@ -15,7 +15,7 @@ The project should end with three results:
 | | Core | Stretch |
 |---|---|---|
 | Code | Rotated surface code, distance 3, memory-Z, 3 rounds | Distance 5 |
-| Noise | SI1000, superconducting-inspired circuit-level noise (§2); uniform depolarizing noise as a comparison | Biased noise, real device data (Google's published surface-code data) |
+| Noise | SI1000, superconducting-inspired circuit-level noise, on a CZ-native circuit with qubit-to-qubit variation (§2); uniform depolarizing noise as a comparison | Crosstalk, leakage, real device data (Google's published surface-code data) |
 | Decoding | Block decoding: one decision per experiment | Streaming / sliding-window decoding |
 | Model | Quantized, pruned MLP | CNN, binarized/ternary nets, LogicNets-style LUT mapping |
 | Hardware | RTL that matches the software model bit for bit in Verilator/Icarus, with synthesis estimates | Placed and routed on an FPGA, latency measured on the board |
@@ -64,6 +64,28 @@ At p = 0.15%, measurement error is 0.75%, close to Willow's; at p = 0.3%, the ga
 | 5 | 0.5% | 120 | 5.28e-2 | 0.03% |
 
 At the same *p*, SI1000 is much harsher than uniform noise (at d=3 and p = 0.1%, the LER is 3.2× higher), mostly because measurements fail at 5p.
+
+### Circuit: CZ gates and qubit-to-qubit variation (added 2026-12-20)
+
+Two more steps toward real hardware. The default model is now `si1000-cz-var`; the intermediate `si1000-cz` and the Phase 2 `si1000` (CX gates) are kept, so each step's effect can be measured on its own.
+
+- **CZ-native circuit.** Willow's native two-qubit gate is CZ, but Stim's circuit uses CX. `qecdec.sim.cz_native` rewrites each CX(c, t) as H(t)·CZ(c, t)·H(t). Hadamards are deferred until their qubit is next used, so pairs on a qubit that sits idle in between cancel. `tests/test_sim.py` proves the result equivalent: the two circuits have exactly the same stabilizer flows (Stim's `has_all_flows`), and a circuit with one Hadamard layer removed fails the check. The CZ circuit is longer, with more single-qubit gates (each with p/10 noise) and more idle time: at d=3, 31 layers instead of 22 and 106 Hadamards instead of 24 (d=5: 51 layers, 506 Hadamards). Hand-scheduled CZ circuits like Google's reorder the gates to need fewer Hadamard layers, so this is a conservative version.
+- **Qubit-to-qubit variation.** On a real chip every qubit and gate differs. `qecdec.sim.Variation` gives each gate pair and qubit its own multiplier on its SI1000 rate, drawn once from a log-normal distribution with mean 1. The spreads (standard deviation ÷ mean) are read off Google's Willow spec sheet for its error-correction chip, assuming the "±" there is the spread across qubits: 0.55 for two-qubit gates (CZ error 0.33% ± 0.18%), 0.27 for measurement and reset (0.77% ± 0.21%), and 0.19 for each qubit's idle and single-qubit gate noise (T1 68 ± 13 µs). The multipliers depend only on a fixed seed and the qubit indices, so it's one simulated chip at every p. Decoders are built from the circuit's own detector error model, so PyMatching knows the true per-qubit rates, like a perfectly calibrated decoder. Because d=3 and d=5 use different qubits, they're effectively two different chips.
+
+PyMatching's LER for the three SI1000 circuits (10^6 shots, seed 1; counts in `qecdec/reference.py`), with the change from the CX circuit:
+
+| d | p | CX (`si1000`) | CZ (`si1000-cz`) | CZ + variation (`si1000-cz-var`) |
+|---|---|---|---|---|
+| 3 | 0.1% | 2.53e-3 | 2.69e-3 (+7%) | 3.11e-3 (+23%) |
+| 3 | 0.2% | 9.50e-3 | 1.03e-2 (+8%) | 1.21e-2 (+27%) |
+| 3 | 0.3% | 2.04e-2 | 2.21e-2 (+8%) | 2.57e-2 (+26%) |
+| 3 | 0.5% | 5.13e-2 | 5.53e-2 (+8%) | 6.35e-2 (+24%) |
+| 5 | 0.1% | 5.37e-4 | 6.55e-4 (+22%) | 6.34e-4 (+18%) |
+| 5 | 0.2% | 4.14e-3 | 4.91e-3 (+19%) | 4.69e-3 (+13%) |
+| 5 | 0.3% | 1.31e-2 | 1.52e-2 (+16%) | 1.50e-2 (+14%) |
+| 5 | 0.5% | 5.28e-2 | 6.03e-2 (+14%) | 5.92e-2 (+12%) |
+
+CZ gates cost 7–8% at d=3 and 14–22% at d=5. Variation costs another 15–17% at d=3, where a few bad gate pairs dominate, but nothing significant at d=5, whose simulated chip drew milder rates. A different seed would give a different chip.
 
 ### Reference numbers, uniform noise (measured)
 
@@ -125,6 +147,10 @@ At d=5, correlated matching is 14–30% better than plain matching under SI1000 
 | uniform | 0.5% | 400,000 | 1.69e-2 | 1.47e-2 | 13.0% | +16.7 | 99.82% |
 | uniform | 0.7% | 200,000 | 3.15e-2 | 2.80e-2 | 11.3% | +14.3 | 99.69% |
 | uniform | 1.0% | 100,000 | 5.75e-2 | 5.21e-2 | 9.4% | +11.1 | 99.45% |
+
+**The CZ-native models** (`uv run scripts/reference_decoders.py`, add `--noise si1000-cz` for the second; data in `results/<noise>/reference_decoders.csv`):
+- **Lookup table vs. PyMatching:** 7–18% lower for the default `si1000-cz-var` (paired z 10–22), and 9–21% lower for `si1000-cz`.
+- **Correlated matching:** 13–31% better than plain matching at d=5 for both. At d=3 it's 6–8% better at p = 0.2–0.3%, less at 0.5%, with no significant difference at 0.1%.
 
 The table is a real decoder scored on shots it never saw, so its LER is an upper bound on the best achievable LER: an optimal d=3 decoder is at least 9–21% better than PyMatching under SI1000 (9–18% under uniform noise). The bound is loose. The largest Phase 2 NNs match the table under SI1000 (1–2% below it, significant only at the ends of the range) and beat it by 1–2% under uniform noise (paired z 2.8–4.7 at p ≤ 0.5%), most likely because the table estimates each rare input from a handful of training shots, while an NN generalizes across inputs. The method stops at d=3, because d=5 has 2^120 possible inputs.
 
@@ -209,7 +235,7 @@ hardwired-qec-decoder/
 ├── smoke/                    # Phase 0 toolchain smoke tests; run smoke/run_all.sh
 ├── tools/macos/g++           # shim: g++ → Homebrew GCC, for hls4ml on macOS (§3)
 ├── qecdec/                   # Python package
-│   ├── sim.py                # Stim circuits (SI1000 and uniform noise) + sampling
+│   ├── sim.py                # Stim circuits: SI1000 (CX or CZ, optional qubit variation) or uniform noise
 │   ├── baselines.py          # the shared Decoder interface; PyMatching, correlated matching (d=5), d=3 lookup table
 │   ├── data.py               # on-the-fly training batches, fixed test sets
 │   ├── models.py             # float MLP + NNDecoder (Phase 2); Brevitas-quantized MLPs (Phase 3)
@@ -276,6 +302,7 @@ Effort estimates assume part-time work and are rough.
 - [x] Budget shots so each data point has about 100 or more logical failures. For example, P_L ≈ 1e-4 needs about 10^6 shots. Stim samples 10^6 d=3 shots in under 0.1 s, so data generation is never the bottleneck. Sinter is fast enough that the sweep defaults to **10,000 failures per point** (±2%), capped at 10^8 shots. The full d=3/d=5 sweep (12 points, up to 9×10^7 shots for d=5 at 0.1%) takes about 15 s on this Mac.
 - [x] Reproduce the reference table (§2) and plot LER vs. p for d=3 and d=5: `uv run scripts/baseline_sweep.py --noise uniform`. It writes the CSV, a JSON record of the run (settings, package versions, machine, git commit), and the plot, then checks both exit criteria and exits nonzero if either fails. Result: all 8 shared points agree with §2 (|z| ≤ 2.2), and the curves cross at p ≈ 0.62%.
 - [x] **SI1000 baseline** (added 2026-12-06, when the project switched to SI1000 noise, §2). `uv run scripts/baseline_sweep.py` now defaults to SI1000 (about 20 s) and checks against the SI1000 reference counts. Result: all 8 reference points agree (|z| ≤ 1.4), and the d=3 and d=5 curves cross at p ≈ 0.49%, inside the 0.3–0.5% surface-code threshold Gidney et al. report for SI1000 ([`results/si1000/baseline.csv`](../results/si1000/baseline.csv), [plot](../results/si1000/baseline_ler.png)). `tests/test_baselines.py` checks the crossing for both noise models.
+- [x] **CZ-native and qubit-variation baselines** (added 2026-12-20, §2 "Circuit"). `uv run scripts/baseline_sweep.py` now defaults to `si1000-cz-var`. Both new models agree with their reference counts (`si1000-cz`: |z| ≤ 2.3; `si1000-cz-var`: |z| ≤ 1.2). The d=3 and d=5 curves cross at p ≈ 0.46% with CZ gates, inside the paper's 0.3–0.5%, and at p ≈ 0.55% with variation. That's expected: there, d=3 and d=5 are different simulated chips, and the d=3 one drew harsher rates, so the check allows 0.3–0.7% ([`results/si1000-cz-var/`](../results/si1000-cz-var/), [`results/si1000-cz/`](../results/si1000-cz/)).
 - [x] **Tests and CI.** *Done: 39 tests. The first CI run passed in 25 s, including about 6 s of tests.* Add `tests/` with pytest checks for `sim.py`, `baselines.py` and `evaluate.py`: detector counts, output shapes, and PyMatching's LER against the §2 table. Add a GitHub Actions workflow, `.github/workflows/ci.yml`, that installs uv with the `astral-sh/setup-uv` action and runs `uv sync --locked` and `uv run pytest` on every pull request and every push to `main`.
   - **Compare LERs within error bars, not exactly.** CI runs on x86 Linux, and Stim's seeded samples differ across CPU architectures. The §2 table came from an arm64 Mac.
   - **Use CPU-only PyTorch on Linux.** By default, `torch` on Linux pulls in the multi-GB CUDA build. In `pyproject.toml`, point it at PyTorch's CPU package index for Linux only (a `[tool.uv.sources]` entry with an explicit `pytorch-cpu` index, as in uv's PyTorch guide), and keep the default package on macOS.
@@ -284,12 +311,12 @@ Effort estimates assume part-time work and are rough.
   - **Later phases add their own checks:** the golden model vs. the quantized model (Phase 3), and Verilator/Icarus RTL tests (Phase 4; install `verilator` and `iverilog` on the runner with `apt`). hls4ml's C++ emulation works on the Linux runner without the GCC shim, because `g++` there is GCC.
 - ~~Optional: a code-capacity lookup-table decoder (perfect measurements) to build intuition.~~ **Dropped (2026-12-05).** With perfect measurements, the d=3 table has only 16 entries, and nothing from it carries over to the 24-input circuit-level problem. A lookup table over the real d=3 inputs is far more useful. It moved to Phase 2 as an accuracy reference (§2, "Headroom above PyMatching").
 
-**Deliverable:** `results/<noise>/baseline_ler.png` and `baseline.csv` (plus `baseline.json`, the run record), for `si1000` and `uniform`.
+**Deliverable:** `results/<noise>/baseline_ler.png` and `baseline.csv` (plus `baseline.json`, the run record), for every noise model.
 **Exit:** the curves match the reference table, the d=3 and d=5 curves cross between 0.5% and 1%, and CI runs the tests on every pull request. **Done (2026-12-05).**
 
 ### Phase 2: Float NN decoder (2 weeks)
 
-Done first under uniform noise (2026-12-05), then redone under SI1000 when the project switched noise models (2026-12-06, §2). SI1000 is the main result; uniform noise is kept as a comparison.
+Done first under uniform noise (2026-12-05), redone under SI1000 when the project switched noise models (2026-12-06), and redone again under SI1000 on a CZ-native circuit with qubit-to-qubit variation, the current default (2026-12-20, §2 "Circuit"). The default model is the main result; the others are kept as comparisons.
 
 - [x] **Input:** 24 detection-event bits (d=3, r=3) as 0/1 floats. **Output:** one logit for "observable flipped", trained with binary cross-entropy loss. In hardware, the output is just the sign of the logit, so no sigmoid is needed. *Done: `qecdec.models.MLP`. `NNDecoder` runs it behind the shared `Decoder` interface (flip where the logit is positive), so it goes through the same evaluation code as PyMatching.*
 - [x] **Data:** generate fresh Stim batches every training step, which gives an effectively infinite dataset with no overfitting. Keep a fixed held-out test set for each *p*, and score PyMatching, the lookup table and the NN on the same shots. *Done: `qecdec.data.TrainStream` draws fresh shots in chunks of 2^20, shuffled across p. `fixed_shots` gives seeded test sets for each noise model (`qecdec.data.EXPERIMENTS`): SI1000 at p = 0.05, 0.1, 0.15, 0.2, 0.3 and 0.5%, uniform at 0.1, 0.2, 0.3, 0.5, 0.7 and 1%, each sized for 3,000–7,000 PyMatching failures. Decoders are compared on the same shots with a paired test (`qecdec.evaluate.paired_z`), which resolves LER differences of about 3%.*
@@ -305,7 +332,31 @@ Done first under uniform noise (2026-12-05), then redone under SI1000 when the p
 - [x] Unit test: the all-zero input, the most common input in practice, must predict "no flip". *Done in `tests/test_nn.py`, on a model trained for 4 s and on all six kept models (three per noise model), which are also checked against PyMatching on fresh shots.*
 - [ ] Optional: a small CNN that uses the lattice structure, with rounds as channels. This matters more at d=5. hls4ml supports Conv1D/Conv2D but not 3D convolution. *Not done: at d=3 the MLPs already reach the lookup table. Revisit for d=5.*
 
-**Results, SI1000.** LER ÷ PyMatching's LER on the same shots, lowest to highest over the target range p = 0.05–0.3% (below 1 is better). "32×2" means two hidden layers of 32 units. ✗ marks a model that misses the target. For comparison, the lookup table is at 0.79–0.87. Per-p values are in [`results/si1000/nn_float_models.csv`](../results/si1000/nn_float_models.csv), and LERs with error bars in [`results/si1000/nn_float.csv`](../results/si1000/nn_float.csv).
+**Results, the default model** (`si1000-cz-var`: SI1000 noise, CZ gates, qubit-to-qubit variation). LER ÷ PyMatching's LER on the same shots, lowest to highest over the target range p = 0.05–0.3% (below 1 is better). "32×2" means two hidden layers of 32 units. ✗ marks a model that misses the target. For comparison, the lookup table is at 0.82–0.87. Per-p values are in [`results/si1000-cz-var/nn_float_models.csv`](../results/si1000-cz-var/nn_float_models.csv).
+
+| Model | Parameters | Trained at p = 0.3% | Trained on p = 0.05–0.5% |
+|---|---|---|---|
+| 16×1 | 417 | 1.15–1.18 ✗ | 1.17–1.21 ✗ |
+| 16×2 | 689 | 0.98–1.04 ✗ | 0.98–1.05 ✗ |
+| 32×1 | 833 | 0.97–1.05 ✗ | 1.01–1.08 ✗ |
+| 16×3 | 961 | 0.93–1.01 | **0.92–0.99 (chosen)** |
+| 64×1 | 1,665 | 0.90–0.97 | 0.91–0.98 |
+| 32×2 | 1,889 | 0.87–0.95 | **0.88–0.94 (Phase 3 candidate)** |
+| 32×3 | 2,945 | **0.84–0.91 (Phase 3 candidate)** | 0.86–0.92 |
+| 128×1 | 3,329 | 0.85–0.93 | 0.86–0.92 |
+| 64×2 | 5,825 | 0.83–0.90 | 0.84–0.90 |
+| 64×3 | 9,985 | 0.83–0.88 | 0.83–0.88 |
+| 128×2 | 19,841 | 0.82–0.87 | 0.82–0.87 |
+| 128×3 | 36,353 | **0.82–0.87 (best)** | 0.82–0.87 |
+
+- **18 of 24 models meet the target.** The misses are 16×1, 16×2 and 32×1, in both setups.
+- **Qubit variation raises the bar for small models.** The smallest model that matches PyMatching is now 16×3 (961 parameters). With CZ gates alone (`si1000-cz`, in [`results/si1000-cz/`](../results/si1000-cz/)), 32×1 (833) still passes, as it did under `si1000`. That run's chosen model is 32×1 at 0.92–1.01× PyMatching, and its best is 128×3 at 0.78–0.86×.
+- **The largest models again match the lookup table,** 13–18% below PyMatching. The headroom is a little smaller than with CX gates (§2).
+
+![NN LER vs. p and relative to PyMatching, default model](../results/si1000-cz-var/nn_float_ler.png)
+![LER relative to PyMatching vs. parameter count, default model](../results/si1000-cz-var/nn_float_size.png)
+
+**Results, SI1000 with CX gates** (`si1000`, the first SI1000 run). Same layout. For comparison, the lookup table is at 0.79–0.87. Per-p values are in [`results/si1000/nn_float_models.csv`](../results/si1000/nn_float_models.csv), and LERs with error bars in [`results/si1000/nn_float.csv`](../results/si1000/nn_float.csv).
 
 | Model | Parameters | Trained at p = 0.3% | Trained on p = 0.05–0.5% |
 |---|---|---|---|
@@ -328,9 +379,6 @@ Done first under uniform noise (2026-12-05), then redone under SI1000 when the p
 - **Returns diminish above about 3,000 parameters.** 32×3 is within 3–5% of the best model.
 - **The largest models match the lookup table** (§2), 13–23% below PyMatching.
 
-![NN LER vs. p and relative to PyMatching, SI1000](../results/si1000/nn_float_ler.png)
-![LER relative to PyMatching vs. parameter count, SI1000](../results/si1000/nn_float_size.png)
-
 **Uniform-noise comparison.** The same sweep under uniform noise, for the models trained at p = 0.5%, as LER ÷ PyMatching's LER at each p. Mixture-trained models, plots and per-p LERs are in [`results/uniform/`](../results/uniform/).
 
 | Model | Parameters | 0.1% | 0.2% | 0.3% | 0.5% | 0.7% | 1% |
@@ -351,13 +399,13 @@ Done first under uniform noise (2026-12-05), then redone under SI1000 when the p
 
 Under uniform noise, 22 of 24 models meet the target (p = 0.1–0.5%). The smallest is 16×2, and the sweep keeps it with 16×3 and 32×2 in `results/uniform/models/`. The largest models beat the lookup table by 1–2%.
 
-**Target:** at d=3, match PyMatching within error bars across the target range (SI1000: p = 0.05–0.3%; uniform: 0.1–0.5%): at each of those p, the model isn't significantly worse than PyMatching on the same shots (paired z > −2). **Met** by 19 of 24 models under SI1000 (22 of 24 under uniform noise); the larger ones beat PyMatching by up to 23%.
+**Target:** at d=3, match PyMatching within error bars across the target range (SI1000: p = 0.05–0.3%; uniform: 0.1–0.5%): at each of those p, the model isn't significantly worse than PyMatching on the same shots (paired z > −2). **Met** by 18 of 24 models for the default model (19 of 24 under `si1000`, 22 of 24 under uniform noise); the larger ones beat PyMatching by up to 18% (23% under `si1000`).
 **Deliverable:** `results/<noise>/nn_float_ler.png`, with PyMatching and the lookup table on the same axes, and the model-size tables above (`nn_float_models.csv`, plus `nn_float_size.png` and the run record `nn_float.json`).
-**Exit:** the smallest float model that meets the target. **Done (2026-12-06, SI1000): 32×1 trained on the mixture, 833 parameters.** It has no margin at p = 0.3% (1.01× PyMatching, not significant), and quantization will cost some accuracy. So the sweep also keeps the two smallest other architectures that are at least 5% better than PyMatching at every target p, each in its better training setup: 32×2 (1,889 parameters) and 32×3 (2,945), both trained at p = 0.3%. All three are in [`results/si1000/models/`](../results/si1000/models/).
+**Exit:** the smallest float model that meets the target. **Done (2026-12-20, default model `si1000-cz-var`): 16×3 trained on the mixture, 961 parameters.** Its margin at p = 0.3% is small (0.99× PyMatching), and quantization will cost some accuracy. So the sweep also keeps the two smallest other architectures that are at least 5% better than PyMatching at every target p, each in its better training setup: 32×2 (1,889 parameters, mixture) and 32×3 (2,945, trained at p = 0.3%). All three are in [`results/si1000-cz-var/models/`](../results/si1000-cz-var/models/). Earlier exits: 32×1 under `si1000` (2026-12-06) and 16×2 under uniform noise (2026-12-05), kept in their own `results/<noise>/models/`.
 
 ### Phase 3: Quantize, prune, and build the golden model (1–2 weeks)
 
-**Starting models:** the three SI1000 models Phase 2 keeps in `results/si1000/models/`: 32×1, the exit model, which has no margin over PyMatching at p = 0.3%, plus 32×2 and 32×3, which are at least 5% better than PyMatching across the target range. Start QAT from these float checkpoints, or train from scratch, whichever does better.
+**Starting models:** the three models Phase 2 keeps for the default noise model in `results/si1000-cz-var/models/`: 16×3, the exit model, which has little margin over PyMatching at p = 0.3%, plus 32×2 and 32×3, which are at least 5% better than PyMatching across the target range. Start QAT from these float checkpoints, or train from scratch, whichever does better.
 
 - [ ] **Quantization-aware training with Brevitas:** `QuantLinear` weights at {2, 3, 4, 6, 8} bits and `QuantReLU` activations at {3, 4, 6, 8} bits. The inputs are already 1-bit. Use **fixed-point (power-of-two scale) quantizers**, so that requantizing between layers is a bit shift rather than a multiply.
 - [ ] **Pruning:** iterative magnitude pruning (`torch.nn.utils.prune`) to 50–90% sparsity, with fine-tuning after each step. Every zero weight is logic you don't build.

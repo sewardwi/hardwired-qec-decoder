@@ -1,0 +1,118 @@
+{
+  "script": "scripts/nn_float_sweep.py",
+  "argv": [
+    "--noise",
+    "si1000-cz"
+  ],
+  "settings": {
+    "noise": "si1000-cz",
+    "widths": [
+      16,
+      32,
+      64,
+      128
+    ],
+    "depths": [
+      1,
+      2,
+      3
+    ],
+    "setups": [
+      "single",
+      "mix"
+    ],
+    "samples": 268435456,
+    "batch": 8192,
+    "lr": 0.01,
+    "seed": 0,
+    "workers": 10,
+    "retrain": false,
+    "lut_shots": 100000000,
+    "runs_dir": "runs/nn_float/si1000-cz",
+    "cache_dir": ".cache/lut",
+    "out_dir": "results/si1000-cz"
+  },
+  "experiment": "stim surface_code:rotated_memory_z, d = rounds = 3",
+  "noise": "si1000-cz",
+  "setups": {
+    "single": [
+      0.003
+    ],
+    "mix": [
+      0.0005,
+      0.000792,
+      0.00126,
+      0.00199,
+      0.00315,
+      0.005
+    ]
+  },
+  "test_sets": {
+    "ps": [
+      0.0005,
+      0.001,
+      0.0015,
+      0.002,
+      0.003,
+      0.005
+    ],
+    "shots": {
+      "0.0005": 8000000,
+      "0.001": 2000000,
+      "0.0015": 1000000,
+      "0.002": 600000,
+      "0.003": 300000,
+      "0.005": 120000
+    },
+    "seeds": "qecdec.data.shot_seed('test', d, rounds, p, noise)"
+  },
+  "target": {
+    "ps": [
+      0.0005,
+      0.001,
+      0.0015,
+      0.002,
+      0.003
+    ],
+    "rule": "paired z vs. PyMatching > -2.0 at every target p"
+  },
+  "lookup_table": {
+    "train_shots": 100000000,
+    "coverage": {
+      "0.0005": 0.999842,
+      "0.001": 0.999586,
+      "0.0015": 0.999187,
+      "0.002": 0.9987316666666667,
+      "0.003": 0.99762,
+      "0.005": 0.9940583333333334
+    }
+  },
+  "chosen": "d3-si1000-cz-w32x1-p0.3",
+  "phase3_candidates": [
+    "d3-si1000-cz-w32x1-p0.3",
+    "d3-si1000-cz-w16x3-mix0.05-0.5",
+    "d3-si1000-cz-w32x2-mix0.05-0.5"
+  ],
+  "phase3_rule": "the chosen model, plus the 2 smallest other architectures with LER at most 0.95x PyMatching's at every target p, each in its better training setup",
+  "best": "d3-si1000-cz-w128x3-p0.3",
+  "versions": {
+    "python": "3.13.15",
+    "torch": "2.15.0",
+    "stim": "1.16.0",
+    "pymatching": "2.4.0",
+    "numpy": "2.5.5"
+  },
+  "machine": {
+    "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "arch": "arm64",
+    "cpu_count": 10
+  },
+  "git": {
+    "commit": "c5a1c0dc7db5b10c8d73103963c7e201f8f9a2d4",
+    "dirty": true
+  },
+  "finished": "2026-12-20T20:07:05-05:00",
+  "models_trained_this_run": 0,
+  "train_wall_seconds": 0.0,
+  "wall_seconds": 38.4
+}

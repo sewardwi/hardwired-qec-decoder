@@ -4,7 +4,7 @@ Every batch is fresh Stim samples (`qecdec.data.TrainStream`), so `samples` coun
 distinct training shots. Loss: binary cross-entropy on the logit. Optimizer: Adam, with a
 short linear warmup and then cosine decay to zero.
 
-    result = train(TrainConfig(width=64, depth=2, train_ps=(0.003,), noise="si1000"))
+    result = train(TrainConfig(width=64, depth=2, train_ps=(0.003,)))  # default noise model
     save_checkpoint("model.pt", result)
 """
 
@@ -22,6 +22,7 @@ from torch import nn
 
 from qecdec.data import TrainStream
 from qecdec.models import MLP
+from qecdec.sim import DEFAULT_NOISE
 
 
 @dataclass(frozen=True)
@@ -29,7 +30,7 @@ class TrainConfig:
     width: int = 64
     depth: int = 2
     train_ps: tuple[float, ...] = (0.003,)
-    noise: str = "si1000"  # a qecdec.sim noise model
+    noise: str = DEFAULT_NOISE  # a qecdec.sim noise model
     d: int = 3
     rounds: int | None = None  # defaults to d
     samples: int = 2**28  # total training shots, each used once
