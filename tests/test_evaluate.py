@@ -8,8 +8,10 @@ from qecdec.evaluate import (
     LerResult,
     SinterDecoder,
     crossing_point,
+    decode_shots,
     evaluate,
     ler_per_round,
+    paired_z,
     shots_for_failures,
     sweep,
     two_proportion_z,
@@ -67,6 +69,15 @@ def test_two_proportion_z():
     assert two_proportion_z(100, 10_000, 200, 10_000) == pytest.approx(-0.01 / math.sqrt(2.95e-6))
 
 
+def test_paired_z():
+    a = np.array([True, True, True, False, False, True])
+    b = np.array([True, False, False, False, True, True])
+    # a fails alone on 2 shots, b alone on 1: z = (2 - 1) / sqrt(3), positive (b is better).
+    assert paired_z(a, b) == pytest.approx(1 / math.sqrt(3))
+    assert paired_z(b, a) == pytest.approx(-1 / math.sqrt(3))
+    assert paired_z(a, a) == 0.0
+
+
 def test_crossing_point():
     ps = [0.001, 0.01]
     # Two straight lines in log-log that cross at sqrt(0.001 * 0.01) ~ 0.00316.
@@ -93,6 +104,19 @@ def test_evaluate_uses_same_shots_for_every_decoder():
     assert results["pm"].failures < results["none"].failures
 
 
+def test_decode_shots_takes_factories_or_built_decoders():
+    circuit = make_circuit(3, 3, 0.01)
+    dem = detector_error_model(circuit)
+    dets, obs = sample(circuit, 10_000, seed=4)
+    built = PyMatchingDecoder(dem)
+    results, failed = decode_shots({"factory": PyMatchingDecoder, "built": built,
+                                    "none": NoFlipDecoder}, dem, dets, obs, d=3, rounds=3, p=0.01)
+    assert np.array_equal(failed["factory"], failed["built"])
+    assert np.array_equal(failed["none"], obs)
+    assert results["built"].failures == int(failed["built"].sum())
+    assert results["built"].shots == 10_000 and results["built"].p == 0.01
+
+
 def test_sinter_adapter_bit_packing():
     # Sinter hands decoders little-endian bit-packed data. The adapter must decode it to
     # the same predictions as calling the decoder directly.
@@ -109,11 +133,11 @@ def test_sinter_adapter_bit_packing():
 
 def test_sweep_small():
     results = sweep({"pymatching": PyMatchingDecoder}, ds=[3], ps=[0.005, 0.01],
-                    max_shots=50_000, max_errors=1_000, num_workers=2)
+                    max_shots=50_000, max_errors=1_000, num_workers=2, noise="uniform")
     assert [(r.decoder, r.d, r.rounds, r.p) for r in results] == [
         ("pymatching", 3, 3, 0.005), ("pymatching", 3, 3, 0.01)]
     for r in results:
         assert 0 < r.shots <= 50_000 + 10_000  # Sinter may overshoot by part of a batch
-        ref = REFERENCE_FAILURES[r.d, r.p]
+        ref = REFERENCE_FAILURES["uniform"][r.d, r.p]
         z = two_proportion_z(r.failures, r.shots, ref, REFERENCE_SHOTS)
         assert abs(z) < 4.0, f"p={r.p}: LER {r.ler:.3e} vs {ref / REFERENCE_SHOTS:.3e}, z={z:.1f}"
