@@ -11,7 +11,7 @@ from qecdec.baselines import PyMatchingDecoder
 from qecdec.data import EXPERIMENTS, TrainStream, fixed_shots, shot_seed
 from qecdec.evaluate import decode_shots, paired_z
 from qecdec.models import MLP, CheckpointDecoderFactory, NNDecoder, param_count
-from qecdec.sim import NOISE_MODELS, detector_error_model, make_circuit, sample
+from qecdec.sim import DEFAULT_NOISE, NOISE_MODELS, detector_error_model, make_circuit, sample
 from qecdec.train import (
     TrainConfig,
     lr_factor,
@@ -58,7 +58,7 @@ def test_test_sets_are_fixed_and_disjoint():
     a, b = fixed_shots(3, 0.003, 1000), fixed_shots(3, 0.003, 1000)
     assert np.array_equal(a.dets, b.dets) and np.array_equal(a.obs, b.obs)
     assert a.dets.shape == (1000, 24) and a.dem.num_detectors == 24 and a.rounds == 3
-    assert a.noise == "si1000"
+    assert a.noise == DEFAULT_NOISE
     assert not np.array_equal(a.dets, fixed_shots(3, 0.003, 1000, split="val").dets)
     seeds = {shot_seed(split, 3, 3, p, noise) for split in ("test", "val")
              for noise, exp in EXPERIMENTS.items() for p in exp.test_ps}
@@ -116,7 +116,9 @@ def test_lr_schedule():
 
 
 def test_config_names_and_round_trip():
-    assert TrainConfig(width=64, depth=2, train_ps=(0.003,)).name == "d3-si1000-w64x2-p0.3"
+    assert TrainConfig(width=64, depth=2, train_ps=(0.003,)).name == "d3-si1000-cz-var-w64x2-p0.3"
+    assert TrainConfig(width=64, depth=2, train_ps=(0.003,), noise="si1000").name == (
+        "d3-si1000-w64x2-p0.3")
     cfg = TrainConfig(width=8, depth=3, train_ps=EXPERIMENTS["uniform"].mixture_ps,
                       noise="uniform", seed=2)
     assert cfg.name == "d3-uniform-w8x3-mix0.1-1-s2"

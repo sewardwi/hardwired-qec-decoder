@@ -21,7 +21,7 @@ import sinter
 import stim
 
 from qecdec.baselines import Decoder, DecoderFactory
-from qecdec.sim import detector_error_model, make_circuit, sample
+from qecdec.sim import DEFAULT_NOISE, detector_error_model, make_circuit, sample
 
 Z_95 = 1.959963984540054  # two-sided 95% normal quantile
 
@@ -155,7 +155,7 @@ class LerResult:
 
 def evaluate(
     decoders: Mapping[str, DecoderFactory], d: int, rounds: int, p: float, shots: int, seed: int,
-    noise: str = "si1000",
+    noise: str = DEFAULT_NOISE,
 ) -> dict[str, LerResult]:
     """Decode the same seeded shots with each decoder. Returns {decoder name: result}."""
     circuit = make_circuit(d, rounds, p, noise)
@@ -230,7 +230,7 @@ def sweep(
     max_errors: int,
     num_workers: int,
     rounds: int | None = None,
-    noise: str = "si1000",
+    noise: str = DEFAULT_NOISE,
     print_progress: bool = False,
 ) -> list[LerResult]:
     """LER for every decoder × distance × p, collected in parallel with Sinter.
