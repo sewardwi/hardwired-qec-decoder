@@ -1,6 +1,6 @@
 """Phase 2 deliverable: the float MLP sweep, scored against PyMatching and the lookup table.
 
---noise picks the noise model (`qecdec.sim.NOISE_MODELS`; default si1000), and with it the
+--noise picks the noise model (`qecdec.sim.NOISE_MODELS`; default si1000-cz-var), and with it the
 test points, target range and training setups (`qecdec.data.EXPERIMENTS`). Trains every
 model in the sweep: hidden widths × depths × two training setups, either a single p at the
 top of the target range ("single") or an even mixture of p across the test range ("mix").
@@ -28,7 +28,7 @@ Target (docs/PLAN.md, Phase 2): match PyMatching within error bars across the ta
 A model meets it if, at each target p, it isn't significantly worse than PyMatching on the
 same shots: paired z > -2. Exits nonzero if no model meets it.
 
-    uv run scripts/nn_float_sweep.py                  # SI1000; ~10 minutes on a 10-core Mac
+    uv run scripts/nn_float_sweep.py                  # default model; ~10 min on a 10-core Mac
     uv run scripts/nn_float_sweep.py --noise uniform  # the uniform-noise comparison
 """
 
@@ -62,7 +62,7 @@ from qecdec.baselines import LookupTableDecoder, PyMatchingDecoder  # noqa: E402
 from qecdec.data import EXPERIMENTS, fixed_shots  # noqa: E402
 from qecdec.evaluate import Z_95, decode_shots, paired_z  # noqa: E402
 from qecdec.models import NNDecoder, param_count  # noqa: E402
-from qecdec.sim import NOISE_MODELS  # noqa: E402
+from qecdec.sim import DEFAULT_NOISE, NOISE_LABELS, NOISE_MODELS  # noqa: E402
 from qecdec.train import TrainConfig, load_checkpoint, train_and_save  # noqa: E402
 
 D = 3
@@ -70,8 +70,7 @@ Z_TARGET = -2.0  # paired z vs. PyMatching must stay above this at every target 
 MARGIN = 0.95  # Phase 3 candidates: LER at most 0.95× PyMatching's at every target p
 N_CANDIDATES = 2  # kept besides the chosen model
 P_LABEL = {"uniform": "physical error rate p",
-           "si1000": "SI1000 noise strength p (two-qubit gate error)"}
-NOISE_NAME = {"uniform": "uniform noise", "si1000": "SI1000 noise"}
+           "si1000": "SI1000 noise strength p (two-qubit gate error)"}  # by noise family
 
 # Set from --noise by configure(): the experiment's p values and training setups.
 NOISE = ""
@@ -106,7 +105,7 @@ DEPTH_MARKER = {1: "o", 2: "s", 3: "^"}
 
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--noise", choices=NOISE_MODELS, default="si1000")
+    ap.add_argument("--noise", choices=NOISE_MODELS, default=DEFAULT_NOISE)
     ap.add_argument("--widths", type=int, nargs="+", default=[16, 32, 64, 128])
     ap.add_argument("--depths", type=int, nargs="+", default=[1, 2, 3])
     ap.add_argument("--setups", nargs="+", choices=["single", "mix"], default=["single", "mix"])
@@ -260,7 +259,7 @@ def p_axis(ax) -> None:
     ax.set_xticks(TEST_PS)
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x * 100:g}%"))
     ax.xaxis.set_minor_formatter(FuncFormatter(lambda x, _: ""))
-    ax.set_xlabel(P_LABEL[NOISE], color=TEXT)
+    ax.set_xlabel(P_LABEL["si1000" if NOISE.startswith("si1000") else NOISE], color=TEXT)
     ax.axvspan(TARGET_PS[0] / 1.15, TARGET_PS[-1] * 1.15, color="#f4f4f4", zorder=0, lw=0)
 
 
@@ -303,8 +302,7 @@ def plot_ler(rows, highlights: dict[str, str], summary: dict[str, dict], path: P
     p_axis(ax1)
     ax1.set_yscale("log")
     ax1.set_ylabel("logical error rate per shot", color=TEXT)
-    ax1.set_title(f"Logical error rate (d = 3, 3 rounds, {NOISE_NAME[NOISE]})", loc="left",
-                  fontsize=10.5, color=TEXT)
+    ax1.set_title("Logical error rate", loc="left", fontsize=10.5, color=TEXT)
     leg = ax1.legend(loc="upper left", fontsize=8, frameon=False)
     for text in leg.get_texts():
         text.set_color(TEXT)
@@ -336,6 +334,8 @@ def plot_ler(rows, highlights: dict[str, str], summary: dict[str, dict], path: P
     fig.text(0.01, 0.01, f"Shaded: the target range, {target_range()}. Error bars: 95% intervals "
              "(Wilson for LER; paired, on the same shots, for ratios). The lookup table is built "
              "separately at each p from 10^8 shots.", fontsize=7.5, color=TEXT_2)
+    fig.suptitle(f"Float MLP decoders vs. PyMatching: d = 3, 3 rounds, {NOISE_LABELS[NOISE]}",
+                 x=0.01, ha="left", fontsize=11.5, color=TEXT)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path)
     plt.close(fig)
@@ -368,7 +368,7 @@ def plot_size(summary: list[dict], lut_ratio: float, highlights: dict[str, str],
     ax.xaxis.set_minor_formatter(FuncFormatter(lambda x, _: ""))
     ax.set_xlabel("parameters (weights + biases)", color=TEXT)
     ax.set_ylabel(f"LER ÷ PyMatching LER\n(geometric mean over {target_range()})", color=TEXT)
-    ax.set_title(f"Float MLP sweep, d = 3, {NOISE_NAME[NOISE]}: accuracy vs. size", loc="left",
+    ax.set_title(f"Float MLP sweep, d = 3, {NOISE_LABELS[NOISE]}: accuracy vs. size", loc="left",
                  fontsize=10.5, color=TEXT, pad=10)
     handles = [Line2D([], [], ls="none", marker="o", ms=7, color=TEXT_2,
                       label="filled: " + SETUP_LABEL["single"]),

@@ -1,6 +1,6 @@
 """Phase 1 deliverable: PyMatching LER vs. p for d = 3 and 5, via Sinter.
 
---noise picks the noise model (`qecdec.sim.NOISE_MODELS`; default si1000). Writes, into
+--noise picks the noise model (`qecdec.sim.NOISE_MODELS`; default si1000-cz-var). Writes, into
 --out-dir (default results/<noise>/):
   baseline.csv       one row per (d, p): shots, failures, LER per shot and per round, 95% CIs
   baseline.json      the run's settings, package versions, machine, and git commit
@@ -9,10 +9,11 @@
 Then checks the Phase 1 exit criteria: every point that's also a reference point agrees
 with it within error bars (|z| < 4), and the d=3 and d=5 curves cross where expected:
 between p = 0.5% and 1% for uniform noise (docs/PLAN.md §2), and between 0.3% and 0.5% for
-SI1000 (the surface-code threshold Gidney et al. 2021 report). Exits nonzero if either
-check fails.
+the SI1000 models (the surface-code threshold Gidney et al. 2021 report; 0.3-0.7% with
+qubit-to-qubit variation, where d=3 and d=5 are different simulated chips). Exits nonzero
+if either check fails.
 
-    uv run scripts/baseline_sweep.py                  # SI1000; about a minute on a 10-core Mac
+    uv run scripts/baseline_sweep.py                  # the default model; ~20 s on a 10-core Mac
     uv run scripts/baseline_sweep.py --noise uniform  # the docs/PLAN.md §2 comparison
 """
 
@@ -40,14 +41,23 @@ from matplotlib.ticker import FuncFormatter  # noqa: E402
 from qecdec.baselines import PyMatchingDecoder  # noqa: E402
 from qecdec.evaluate import LerResult, crossing_point, sweep, two_proportion_z  # noqa: E402
 from qecdec.reference import REFERENCE_FAILURES, REFERENCE_SHOTS  # noqa: E402
-from qecdec.sim import NOISE_MODELS  # noqa: E402
+from qecdec.sim import DEFAULT_NOISE, NOISE_LABELS, NOISE_MODELS  # noqa: E402
 
 Z_MAX = 4.0
-CROSSING_RANGE = {"uniform": (0.005, 0.01), "si1000": (0.003, 0.005)}
+# Where the d=3 and d=5 curves should cross. With qubit-to-qubit variation, d=3 and d=5
+# are two different simulated chips (their qubits draw different error-rate multipliers),
+# so the crossing isn't a pure threshold and only a wider, sanity-level range is checked.
+CROSSING_RANGE = {"uniform": (0.005, 0.01), "si1000": (0.003, 0.005),
+                  "si1000-cz": (0.003, 0.005), "si1000-cz-var": (0.003, 0.007)}
+# Keyed by noise family: the three SI1000 models share these.
 DEFAULT_PS = {"uniform": [0.001, 0.002, 0.003, 0.005, 0.007, 0.01],
               "si1000": [0.0005, 0.001, 0.0015, 0.002, 0.003, 0.005, 0.007]}
 P_LABEL = {"uniform": "physical error rate p",
            "si1000": "SI1000 noise strength p (two-qubit gate error)"}
+
+
+def family(noise: str) -> str:
+    return "si1000" if noise.startswith("si1000") else noise
 
 # Colors: categorical slots 1-2 of the reference data-viz palette, plus text/grid inks.
 SERIES = {3: "#257de0", 5: "#f47230"}
@@ -56,7 +66,7 @@ TEXT, TEXT_2, GRID, AXIS = "#191919", "#666666", "#e8e8e8", "#9a9a9a"
 
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--noise", choices=NOISE_MODELS, default="si1000")
+    ap.add_argument("--noise", choices=NOISE_MODELS, default=DEFAULT_NOISE)
     ap.add_argument("--ds", type=int, nargs="+", default=[3, 5])
     ap.add_argument("--ps", type=float, nargs="+", help="default depends on --noise")
     ap.add_argument("--max-errors", type=int, default=10_000,
@@ -65,7 +75,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--workers", type=int, default=os.cpu_count())
     ap.add_argument("--out-dir", type=Path, help="default results/<noise>")
     args = ap.parse_args()
-    args.ps = args.ps or DEFAULT_PS[args.noise]
+    args.ps = args.ps or DEFAULT_PS[family(args.noise)]
     args.out_dir = args.out_dir or Path("results") / args.noise
     return args
 
@@ -139,10 +149,9 @@ def plot(results: list[LerResult], crossing: float | None, noise: str, path: Pat
     ax.set_xticks(sorted({r.p for r in results}))
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x * 100:g}%"))
     ax.xaxis.set_minor_formatter(FuncFormatter(lambda x, _: ""))
-    ax.set_xlabel(P_LABEL[noise], color=TEXT)
+    ax.set_xlabel(P_LABEL[family(noise)], color=TEXT)
     ax.set_ylabel("logical error rate per shot", color=TEXT)
-    noise_name = {"si1000": "SI1000 noise", "uniform": "uniform circuit-level noise"}[noise]
-    ax.set_title(f"PyMatching baseline: rotated memory-Z surface code, {noise_name}",
+    ax.set_title(f"PyMatching baseline: rotated memory-Z surface code, {NOISE_LABELS[noise]}",
                  loc="left", fontsize=10.5, color=TEXT, pad=10)
     ax.grid(True, which="major", color=GRID, lw=0.8)
     ax.grid(True, which="minor", color=GRID, lw=0.4, alpha=0.6)
