@@ -6,7 +6,12 @@ A small neural-network decoder for the surface code, compiled into fixed-functio
 
 The network's weights are constants built into the circuit. There's no weight memory and no processor. Detection events go in, and a "logical flip / no flip" bit comes out a fixed number of clock cycles later. The goal is to match a standard matching decoder (PyMatching) on accuracy, with tens of nanoseconds of latency instead of software timescales.
 
-> **Status:** Phases 1 and 2 are done: the simulation and PyMatching baseline, and a float NN decoder that matches or beats PyMatching at d=3 (below), under hardware-realistic noise. The code is in [`qecdec/`](qecdec/), with tests in [`tests/`](tests/) that run in CI on every push and pull request. Quantizing and pruning the network (Phase 3) is next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+> **Status:** Phases 1–3 are done, all at d=3 under hardware-realistic noise:
+> - the simulation and PyMatching baseline;
+> - a float NN decoder that matches or beats PyMatching;
+> - a quantized, pruned version that still matches PyMatching, plus its integer reference model, which is checked bit for bit on all 2^24 possible inputs.
+>
+> The code is in [`qecdec/`](qecdec/), with tests in [`tests/`](tests/) that run in CI on every push and pull request. Generating the RTL (Phase 4) is next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Approach
 
@@ -42,6 +47,21 @@ Accuracy vs. size for all 24 models in the sweep. Data: [`results/si1000-cz-var/
 
 ![LER relative to PyMatching vs. parameter count, default noise model](results/si1000-cz-var/nn_float_size.png)
 
+## Quantized decoder (d = 3)
+
+The float models from the previous section, retrained with 2–8-bit weights and activations (quantization-aware training with Brevitas) and pruned to 50–90% zero weights. 492 models were trained, each scored with its integer reference model on the same test shots as PyMatching.
+
+**Chosen model:** 3 hidden layers of 32 units, 4-bit weights and activations, with 70% of its weights pruned.
+- **Size:** 851 nonzero 4-bit weights, with accumulators at most 11 bits wide.
+- **Accuracy:** its logical error rate is 0.96–1.01× PyMatching's across the target range, on the test shots and again on fresh shots.
+- **Cost:** quantizing and pruning used up the float model's margin: its error rate is 10–14% above the float version's.
+- **No penalty, at twice the cost:** 3 hidden layers of 16 units with 8-bit weights, unpruned, matches its float version within error bars, at 2.1× the cost.
+- **At the operating point it ties PyMatching.** At p = 0.2–0.3%, where today's chips sit, it's 0.99–1.01× PyMatching; its 4% advantage is at lower p. Models that beat PyMatching there by 4–9% cost 2–2.5× as much. Which one becomes the headline will be decided after synthesis in Phase 4 ([docs/PLAN.md](docs/PLAN.md), Phase 3).
+
+![LER relative to PyMatching vs. cost proxy for every quantized and pruned model](results/si1000-cz-var/quant/quant_pareto.png)
+
+The chosen model's integer reference model ([`qecdec/golden.py`](qecdec/golden.py)) is the spec for the hardware. It agrees with the Brevitas model on 10^6 Stim shots and on all 2^24 possible inputs. Its integer weights, QONNX export and `$readmemh` test vectors are in [`results/si1000-cz-var/golden/`](results/si1000-cz-var/golden/). Data for every model: [`results/si1000-cz-var/quant/quant_models.csv`](results/si1000-cz-var/quant/quant_models.csv).
+
 ## Toolchain
 
 | Stage | Tools |
@@ -64,11 +84,13 @@ uv run pytest                            # run the tests (what CI runs)
 uv run scripts/baseline_sweep.py         # PyMatching baseline: results/si1000-cz-var/baseline.* (~20 s)
 uv run scripts/nn_float_sweep.py         # train and score the 24 NN models: results/si1000-cz-var/nn_float* (~10 min)
 uv run scripts/reference_decoders.py     # correlated-matching and lookup-table tables (docs/PLAN.md §2)
+uv run scripts/quant_sweep.py            # quantize and prune them: results/si1000-cz-var/quant/ (~75 min)
+uv run scripts/golden_check.py           # check and export the chosen model: results/si1000-cz-var/golden/ (~1 min)
 uv run python -m qecdec.reference        # re-measure the reference counts the tests use
 uv run reference/baseline_numbers.py     # the uniform-noise reference table in docs/PLAN.md §2
 ```
 
-Add `--noise si1000-cz`, `--noise si1000` or `--noise uniform` to the three scripts for the comparison models, each written to `results/<noise>/`.
+Add `--noise si1000-cz`, `--noise si1000` or `--noise uniform` to the first three scripts for the comparison models, each written to `results/<noise>/`. Phase 3 has only been run for the default model.
 
 System tools, not managed by uv: `brew install gcc verilator icarus-verilog yosys openfpgaloader`.
 

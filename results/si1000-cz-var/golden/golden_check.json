@@ -1,0 +1,163 @@
+{
+  "script": "scripts/golden_check.py",
+  "argv": [],
+  "model": "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70",
+  "checkpoint": "results/si1000-cz-var/quant/models/d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70.pt",
+  "noise": "si1000-cz-var",
+  "golden": {
+    "cost": {
+      "nonzero_weights": 851,
+      "weights": 2848,
+      "cost_proxy": 3404,
+      "bops": 10256,
+      "acc_bits": [
+        7,
+        11,
+        11,
+        11
+      ]
+    },
+    "layers": [
+      {
+        "n_in": 24,
+        "n_out": 32,
+        "weight_bits": 4,
+        "in_bits": 1,
+        "act_bits": 4,
+        "acc_bits": 7,
+        "nonzero_weights": 280,
+        "shifts": [
+          -1,
+          0,
+          1
+        ]
+      },
+      {
+        "n_in": 32,
+        "n_out": 32,
+        "weight_bits": 4,
+        "in_bits": 4,
+        "act_bits": 4,
+        "acc_bits": 11,
+        "nonzero_weights": 293,
+        "shifts": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "n_in": 32,
+        "n_out": 32,
+        "weight_bits": 4,
+        "in_bits": 4,
+        "act_bits": 4,
+        "acc_bits": 11,
+        "nonzero_weights": 248,
+        "shifts": [
+          0,
+          2,
+          3
+        ]
+      },
+      {
+        "n_in": 32,
+        "n_out": 1,
+        "weight_bits": 4,
+        "in_bits": 4,
+        "act_bits": null,
+        "acc_bits": 11,
+        "nonzero_weights": 30,
+        "shifts": null
+      }
+    ]
+  },
+  "matches_sweep_json": true,
+  "stim_shots": {
+    "shots": 1000000,
+    "per_p": {
+      "0.0005": 166667,
+      "0.001": 166667,
+      "0.0015": 166667,
+      "0.002": 166667,
+      "0.003": 166666,
+      "0.005": 166666
+    },
+    "mismatches": 0,
+    "flip_fraction": 0.082038,
+    "compared": "output accumulator, exactly"
+  },
+  "exhaustive": {
+    "inputs": 16777216,
+    "mismatches": 0,
+    "flip_fraction": 0.3251637816429138,
+    "truth_table": "runs/golden/si1000-cz-var/d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70/truth_table.bin",
+    "truth_table_bytes": 2097152,
+    "truth_table_sha256": "66dd072ece1b2e320d6d7b9e1d1cff8d23fdba3a20dbc334c2dd2b60124d25bd",
+    "format": "bit v (byte v >> 3, bit v & 7) = flip for input word v; bit i of v = detection event i",
+    "golden_seconds": 16.7
+  },
+  "test_vectors": {
+    "vectors": 4026,
+    "by_category": {
+      "all-zero": 1,
+      "all-one": 1,
+      "single-bit": 24,
+      "random": 1000,
+      "stim p=0.05%": 500,
+      "stim p=0.1%": 500,
+      "stim p=0.15%": 500,
+      "stim p=0.2%": 500,
+      "stim p=0.3%": 500,
+      "stim p=0.5%": 500
+    },
+    "acc_bits": 11,
+    "flip_fraction": 0.15176353700943865
+  },
+  "qonnx": {
+    "vectors": 4026,
+    "mismatches": 0,
+    "ops": [
+      "Quant",
+      "Quant",
+      "Quant",
+      "Quant",
+      "Quant",
+      "Quant",
+      "Quant",
+      "Quant",
+      "Quant",
+      "Gemm",
+      "Relu",
+      "Quant",
+      "Gemm",
+      "Relu",
+      "Quant",
+      "Gemm",
+      "Relu",
+      "Quant",
+      "Gemm",
+      "Squeeze"
+    ],
+    "quant_rounding_modes": [
+      "FLOOR",
+      "ROUND"
+    ]
+  },
+  "passed": true,
+  "versions": {
+    "python": "3.13.15",
+    "torch": "2.15.0",
+    "numpy": "2.5.5"
+  },
+  "machine": {
+    "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "arch": "arm64"
+  },
+  "git": {
+    "commit": "6c3eb8ef7183886e17da681f24bd6ccf79f63834",
+    "dirty": false
+  },
+  "finished": "2026-12-25T10:38:20-05:00",
+  "wall_seconds": 49.8
+}
