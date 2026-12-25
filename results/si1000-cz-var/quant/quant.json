@@ -1,0 +1,174 @@
+{
+  "script": "scripts/quant_sweep.py",
+  "argv": [],
+  "settings": {
+    "noise": "si1000-cz-var",
+    "workers": 10,
+    "lut_shots": 100000000,
+    "runs_dir": "runs/quant/si1000-cz-var",
+    "cache_dir": ".cache/lut",
+    "out_dir": "results/si1000-cz-var/quant"
+  },
+  "noise": "si1000-cz-var",
+  "parents": [
+    "results/si1000-cz-var/models/nn_float_d3-si1000-cz-var-w16x3-mix0.05-0.5.pt",
+    "results/si1000-cz-var/models/nn_float_d3-si1000-cz-var-w32x2-mix0.05-0.5.pt",
+    "results/si1000-cz-var/models/nn_float_d3-si1000-cz-var-w32x3-p0.3.pt"
+  ],
+  "grid": {
+    "weight_bits": [
+      2,
+      3,
+      4,
+      6,
+      8
+    ],
+    "act_bits": [
+      3,
+      4,
+      6,
+      8
+    ],
+    "sparsity": [
+      0.5,
+      0.6,
+      0.7,
+      0.75,
+      0.8,
+      0.85,
+      0.9
+    ],
+    "qat_samples": 67108864,
+    "prune_samples": 33554432,
+    "lr": 0.01,
+    "batch": 8192
+  },
+  "comparisons": {
+    "per_layer_scales": [
+      [
+        4,
+        4
+      ],
+      [
+        6,
+        6
+      ]
+    ],
+    "scratch": [
+      [
+        3,
+        4
+      ],
+      [
+        4,
+        4
+      ]
+    ],
+    "scratch_samples": 335544320
+  },
+  "target": {
+    "ps": [
+      0.0005,
+      0.001,
+      0.0015,
+      0.002,
+      0.003
+    ],
+    "rule": "paired z vs. PyMatching > -2.0 at every target p"
+  },
+  "choice_rule": "cheapest by cost proxy that passes on both the test and the fresh 'confirm' shots; lossless: paired z vs. the float parent > -2.0 at every target p",
+  "cost_proxy": "sum over layers of nonzero integer weights x weight bits",
+  "distinct_test_inputs_checked": 53210,
+  "chosen": "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70",
+  "lossless": "d3-si1000-cz-var-w16x3-mix0.05-0.5-w8a6",
+  "passed_test_only": {
+    "chosen": [
+      "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp75"
+    ],
+    "lossless": []
+  },
+  "confirmed_candidates": 78,
+  "pareto_front": [
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w2a6-sp90",
+    "d3-si1000-cz-var-w32x2-mix0.05-0.5-w2a6-sp90",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w2a8-sp75",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w2a8-sp70",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w3a8-sp80",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w2a8-sp60",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a4-sp85",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a6-sp85",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w2a8-sp50",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w2a6-sp50",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a8-sp80",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w3a6-sp70",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a4-sp80",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a6-sp75",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a4-sp75",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a6-sp70",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a4-sp60",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w4a4-sp50",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w6a6-sp60",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w6a8-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a3-sp80",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w6a6-sp50",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp75",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a8-sp70",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a4-sp75",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-sp75",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a3-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a8-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a4-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a8-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a8-sp50",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-sp50",
+    "d3-si1000-cz-var-w32x3-p0.3-w8a8-sp50",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-layerscale",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a8",
+    "d3-si1000-cz-var-w32x3-p0.3-w8a6",
+    "d3-si1000-cz-var-w32x3-p0.3-w8a8"
+  ],
+  "kept": [
+    "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70",
+    "d3-si1000-cz-var-w16x3-mix0.05-0.5-w8a6",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp75",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a8-sp70",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a4-sp75",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-sp75",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a3-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w4a8-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a4-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a8-sp60",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a8-sp50",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-sp50",
+    "d3-si1000-cz-var-w32x3-p0.3-w8a8-sp50",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a6-layerscale",
+    "d3-si1000-cz-var-w32x3-p0.3-w6a8",
+    "d3-si1000-cz-var-w32x3-p0.3-w8a6",
+    "d3-si1000-cz-var-w32x3-p0.3-w8a8"
+  ],
+  "versions": {
+    "python": "3.13.15",
+    "torch": "2.15.0",
+    "stim": "1.16.0",
+    "pymatching": "2.4.0",
+    "numpy": "2.5.5"
+  },
+  "machine": {
+    "platform": "macOS-26.7.3-arm64-arm-64bit-Mach-O",
+    "arch": "arm64",
+    "cpu_count": 10
+  },
+  "git": {
+    "commit": "aa7661258aa44f43a632238bd14c36c92d5c9f06",
+    "dirty": true
+  },
+  "finished": "2026-12-23T20:40:46-05:00",
+  "runs_trained_this_run": 0,
+  "train_wall_seconds": 0.0,
+  "wall_seconds": 126.6
+}
