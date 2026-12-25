@@ -95,7 +95,7 @@
     "truth_table_bytes": 2097152,
     "truth_table_sha256": "66dd072ece1b2e320d6d7b9e1d1cff8d23fdba3a20dbc334c2dd2b60124d25bd",
     "format": "bit v (byte v >> 3, bit v & 7) = flip for input word v; bit i of v = detection event i",
-    "golden_seconds": 16.8
+    "golden_seconds": 16.7
   },
   "test_vectors": {
     "vectors": 4026,
@@ -155,9 +155,9 @@
     "arch": "arm64"
   },
   "git": {
-    "commit": "aa7661258aa44f43a632238bd14c36c92d5c9f06",
-    "dirty": true
+    "commit": "6c3eb8ef7183886e17da681f24bd6ccf79f63834",
+    "dirty": false
   },
-  "finished": "2026-12-23T20:42:39-05:00",
-  "wall_seconds": 48.7
+  "finished": "2026-12-25T10:38:20-05:00",
+  "wall_seconds": 49.8
 }
