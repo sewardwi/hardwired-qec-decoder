@@ -18,7 +18,10 @@ runs/quant/<noise>/, not committed) under a hash of their settings.
 Every model is turned into its integer golden model (`qecdec.golden`) and scored with it,
 against PyMatching and against its float parent, on Phase 2's fixed test shots. The
 Brevitas model must give the same decision on every distinct test input, or the sweep
-stops. Cost: the golden model's cost proxy, Σ nonzero weights × weight bits.
+stops. Cost: the golden model's bit operations (BOPs), Σ nonzero weights × weight bits ×
+input bits (1 for the detection events, the activation width after). Phase 4 found BOPs
+predict synthesized LUTs far better than the cost proxy Phase 3 first used (Σ nonzero
+weights × weight bits, which ignores activation width): R² 0.99 vs. 0.92 on log LUTs.
 
 Choices (same target as Phase 2: paired z vs. PyMatching > -2 at every target p). Every
 model that meets the target or is lossless on the test shots is re-scored on fresh shots
@@ -33,9 +36,9 @@ once tends to be one that got lucky.
 Writes to --out-dir (default results/<noise>/quant/):
   quant.csv           one row per (decoder, p): LER with 95% CI, ratio and paired z vs.
                       PyMatching and vs. the float parent
-  quant_models.csv    one row per model: widths, sparsity, cost, ratios, choices
+  quant_models.csv    one row per model: widths, sparsity, BOPs, cost proxy, ratios, choices
   quant.json          the run's settings, versions, machine, git commit, choices
-  quant_pareto.png    LER relative to PyMatching vs. cost proxy, every model
+  quant_pareto.png    LER relative to PyMatching vs. BOPs, every model
   quant_ler.png       the chosen model vs. its float parent, PyMatching, the lookup table
   models/<name>.pt    the kept models' Brevitas checkpoints, with <name>.json, their golden
                       models (integer weights; scripts/golden_check.py exports the chosen one)
@@ -91,6 +94,7 @@ LAYERSCALE_BITS = ((4, 4), (6, 6))
 SCRATCH_BITS = ((3, 4), (4, 4))
 SCRATCH_SAMPLES = 2**28 + 2**26  # the parent's float training plus QAT
 Z_TARGET = -2.0
+COST = "bops"  # what "cheapest" means; see the docstring
 
 # Colors: categorical slots 1-3 of the reference data-viz palette, one per parent (in the
 # order Phase 2 lists them); text inks for everything else.
@@ -311,9 +315,9 @@ def summarize(models, rows) -> list[dict]:
 
 
 def pareto_front(summary: list[dict]) -> list[str]:
-    """Models no other model beats on both cost and accuracy (target geomean ratio)."""
-    valid = sorted((s for s in summary if not math.isnan(s["cost_proxy"])),
-                   key=lambda s: (s["cost_proxy"], s["target_ratio_geomean"]))
+    """Models no other model beats on both cost (BOPs) and accuracy (target geomean ratio)."""
+    valid = sorted((s for s in summary if not math.isnan(s[COST])),
+                   key=lambda s: (s[COST], s["target_ratio_geomean"]))
     front, best = [], math.inf
     for s in valid:
         if s["target_ratio_geomean"] < best:
@@ -357,7 +361,7 @@ def plot_pareto(summary, front, chosen, lossless, parent_order, parent_ratio, pa
                 textcoords="offset points", va="bottom", fontsize=8.5, color=TEXT)
     colors = dict(zip(parent_order, PARENT_COLORS))
     markers = dict(zip(parent_order, PARENT_MARKERS))
-    valid = [s for s in summary if not math.isnan(s["cost_proxy"])]
+    valid = [s for s in summary if not math.isnan(s[COST])]
     off_chart = sum(s["target_ratio_geomean"] > Y_MAX for s in valid)
     for s in valid:
         y = s["target_ratio_geomean"]
@@ -366,21 +370,21 @@ def plot_pareto(summary, front, chosen, lossless, parent_order, parent_ratio, pa
         color = colors[s["parent"]]
         if s["group"] == "grid":
             filled = s["sparsity"] == 0
-            ax.plot(s["cost_proxy"], y, ls="none", marker=markers[s["parent"]], ms=5.5,
+            ax.plot(s[COST], y, ls="none", marker=markers[s["parent"]], ms=5.5,
                     color=color, mfc=color if filled else "white", mec=color, mew=1,
                     alpha=0.9, zorder=3)
         else:
-            ax.plot(s["cost_proxy"], y, ls="none", marker="x" if s["group"] == "layerscale"
+            ax.plot(s[COST], y, ls="none", marker="x" if s["group"] == "layerscale"
                     else "+", ms=6.5, color=color, mew=1.3, zorder=3)
     by = {s["model"]: s for s in summary}
-    fx = [by[m]["cost_proxy"] for m in front if by[m]["target_ratio_geomean"] <= Y_MAX]
+    fx = [by[m][COST] for m in front if by[m]["target_ratio_geomean"] <= Y_MAX]
     fy = [by[m]["target_ratio_geomean"] for m in front if by[m]["target_ratio_geomean"] <= Y_MAX]
     ax.step(fx, fy, where="post", color=TEXT, lw=1.2, zorder=4)
     for parent in parent_order:
         ax.axhline(parent_ratio[parent], color=colors[parent], lw=1.2, ls=(0, (4, 3)), zorder=2)
     ax.set_xscale("log")
-    ticks = [t for t in (250, 500, 1000, 2000, 5000, 10000, 20000, 50000)
-             if min(fx) / 2 <= t <= max(s["cost_proxy"] for s in valid) * 1.5]
+    ticks = [t for t in (250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000)
+             if min(fx) / 2 <= t <= max(s[COST] for s in valid) * 1.5]
     ax.set_xticks(ticks)
     ax.xaxis.set_major_formatter(FuncFormatter(lambda x, _: f"{x:,.0f}"))
     ax.xaxis.set_minor_formatter(FuncFormatter(lambda x, _: ""))
@@ -390,21 +394,22 @@ def plot_pareto(summary, front, chosen, lossless, parent_order, parent_ratio, pa
         if name is None:
             continue
         s = by[name]
-        ax.plot(s["cost_proxy"], s["target_ratio_geomean"], ls="none", marker="o", ms=15,
+        ax.plot(s[COST], s["target_ratio_geomean"], ls="none", marker="o", ms=15,
                 mfc="none", mec=TEXT, mew=1.2, zorder=5)
         label = (f"{role}: {short(s['parent'])}, w{s['weight_bits']}a{s['act_bits']}"
                  + (f", {s['sparsity']:.0%} pruned" if s["sparsity"] else "")
-                 + f"\ncost {s['cost_proxy']:,.0f}, {s['target_ratio_geomean']:.3f}× PyMatching")
-        ax.annotate(label, (s["cost_proxy"], s["target_ratio_geomean"]), xytext=(0.72, y_text),
+                 + f"\n{s[COST]:,.0f} BOPs, {s['target_ratio_geomean']:.3f}× PyMatching")
+        ax.annotate(label, (s[COST], s["target_ratio_geomean"]), xytext=(0.72, y_text),
                     textcoords="axes fraction", fontsize=8, color=TEXT, ha="left", va="center",
                     bbox={"fc": "white", "ec": "none", "alpha": 0.85, "pad": 1.5}, zorder=6,
                     arrowprops={"arrowstyle": "-", "color": TEXT_2, "lw": 0.8, "shrinkA": 2,
                                 "shrinkB": 8})
-    ax.set_xlabel("cost proxy: nonzero weights × weight bits", color=TEXT)
+    ax.set_xlabel("bit operations (BOPs): nonzero weights × weight bits × input bits",
+                  color=TEXT)
     ax.set_ylabel(f"LER ÷ PyMatching LER\n(geometric mean over {target_range()})", color=TEXT)
     ax.set_ylim(top=Y_MAX)
     ax.set_title(f"Quantized and pruned decoders, d = 3, {NOISE_LABELS[NOISE]}: accuracy vs. "
-                 "cost", loc="left", fontsize=10.5, color=TEXT, pad=10)
+                 "size", loc="left", fontsize=10.5, color=TEXT, pad=10)
     handles = [Line2D([], [], ls="none", marker=markers[p], ms=6, color=colors[p],
                       label=f"from float {short(p)}") for p in parent_order]
     handles += [Line2D([], [], ls="none", marker="o", ms=6, color=TEXT_2, label="filled: unpruned"),
@@ -530,7 +535,7 @@ def main() -> int:
 
     def cheapest(rule):
         ok = [s for s in summary if rule(s)]
-        return min(ok, key=lambda s: (s["cost_proxy"], s["target_ratio_geomean"]))["model"] \
+        return min(ok, key=lambda s: (s[COST], s["target_ratio_geomean"]))["model"] \
             if ok else None
 
     # Fresh shots for every model that meets the target (or is lossless) on the test shots.
@@ -556,9 +561,8 @@ def main() -> int:
     # The cheaper models that passed on the test shots but not on the fresh ones.
     passed_once = {role: sorted((m for m in candidates
                                  if by_model[m][test_key] and not by_model[m][confirm_key]
-                                 and (pick is None or by_model[m]["cost_proxy"]
-                                      < by_model[pick]["cost_proxy"])),
-                                key=lambda m: by_model[m]["cost_proxy"])
+                                 and (pick is None or by_model[m][COST] < by_model[pick][COST])),
+                                key=lambda m: by_model[m][COST])
                    for role, pick, test_key, confirm_key in
                    [("chosen", chosen, "meets_target", "confirm_meets_target"),
                     ("lossless", lossless, "lossless", "confirm_lossless")]}
@@ -601,10 +605,12 @@ def main() -> int:
                         "scratch_samples": SCRATCH_SAMPLES},
         "target": {"ps": list(TARGET_PS), "rule": f"paired z vs. PyMatching > {Z_TARGET} at "
                                                    "every target p"},
-        "choice_rule": "cheapest by cost proxy that passes on both the test and the fresh "
+        "choice_rule": "cheapest by BOPs that passes on both the test and the fresh "
                        "'confirm' shots; lossless: paired z vs. the float parent > "
                        f"{Z_TARGET} at every target p",
-        "cost_proxy": "sum over layers of nonzero integer weights x weight bits",
+        "cost": "bops: sum over layers of nonzero integer weights x weight bits x input bits",
+        "cost_proxy": "sum over layers of nonzero integer weights x weight bits (Phase 3's "
+                      "first choice of cost; kept as a column)",
         "distinct_test_inputs_checked": len(words),
         "chosen": chosen,
         "lossless": lossless,
@@ -628,32 +634,33 @@ def main() -> int:
     print(f"\nDone in {elapsed / 60:.1f} min. Wrote results to {args.out_dir}/\n")
     print(f"Float parents, LER ÷ PyMatching (geometric mean over {target_range()}): "
           + ", ".join(f"{short(n)} {r:.3f}" for n, r in parent_ratio.items()))
-    print(f"\nPareto front (cost proxy vs. accuracy); target: paired z > {Z_TARGET:g} at every "
+    print(f"\nPareto front (BOPs vs. accuracy); target: paired z > {Z_TARGET:g} at every "
           "target p")
-    print(f"{'model':<52}{'cost':>7}{'ratio':>8}{'min z':>7}  meets  {'vs parent':>9}")
+    print(f"{'model':<52}{'BOPs':>8}{'ratio':>8}{'min z':>7}  meets  {'vs parent':>9}")
     for m in front:
         s = by_model[m]
         marks = [label for label, hit in [("chosen", m == chosen), ("lossless", m == lossless)]
                  if hit]
-        print(f"{m:<52}{s['cost_proxy']:>7,.0f}{s['target_ratio_geomean']:>8.3f}"
+        print(f"{m:<52}{s[COST]:>8,.0f}{s['target_ratio_geomean']:>8.3f}"
               f"{s['target_min_z']:>+7.1f}  {'yes' if s['meets_target'] else 'no':<5}  "
               f"{s['ratio_to_parent_geomean']:>9.3f}" + (f" <- {', '.join(marks)}" if marks else ""))
     for role, skipped in passed_once.items():
         for m in skipped:
             s = by_model[m]
-            print(f"Passed on the test shots but not on fresh ones, so not {role}: {m} (cost "
-                  f"{s['cost_proxy']:,.0f}, fresh min z {s['confirm_min_z']:+.1f}, vs. parent "
+            print(f"Passed on the test shots but not on fresh ones, so not {role}: {m} ("
+                  f"{s[COST]:,.0f} BOPs, fresh min z {s['confirm_min_z']:+.1f}, vs. parent "
                   f"{s['confirm_min_z_vs_parent']:+.1f})")
     for role, m in (("Chosen", chosen), ("Lossless", lossless)):
         if m and m not in front:
             s = by_model[m]
-            print(f"{role} (not on the front): {m}, cost {s['cost_proxy']:,.0f}, "
+            print(f"{role} (not on the front): {m}, {s[COST]:,.0f} BOPs, "
                   f"{s['target_ratio_geomean']:.3f}× PyMatching")
     if chosen is None:
         print("\nNo quantized model meets the target.")
         return 1
     s = by_model[chosen]
-    print(f"\nChosen: {chosen}\n  cost proxy {s['cost_proxy']:,.0f}, {s['nonzero_weights']} nonzero "
+    print(f"\nChosen: {chosen}\n  {s[COST]:,.0f} BOPs (cost proxy {s['cost_proxy']:,.0f}), "
+          f"{s['nonzero_weights']} nonzero "
           f"weights, accumulators {s['acc_bits']} bits\n  test: {s['target_ratio_geomean']:.3f}× "
           f"PyMatching, {s['ratio_to_parent_geomean']:.3f}× its float parent (min z vs. parent "
           f"{s['target_min_z_vs_parent']:+.1f})\n  fresh shots: {s['confirm_ratio_geomean']:.3f}× "

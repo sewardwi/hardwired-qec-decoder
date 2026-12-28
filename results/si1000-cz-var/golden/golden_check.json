@@ -1,19 +1,19 @@
 {
   "script": "scripts/golden_check.py",
   "argv": [],
-  "model": "d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70",
-  "checkpoint": "results/si1000-cz-var/quant/models/d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70.pt",
+  "model": "d3-si1000-cz-var-w32x3-p0.3-w4a3-sp70",
+  "checkpoint": "results/si1000-cz-var/quant/models/d3-si1000-cz-var-w32x3-p0.3-w4a3-sp70.pt",
   "noise": "si1000-cz-var",
   "golden": {
     "cost": {
-      "nonzero_weights": 851,
+      "nonzero_weights": 857,
       "weights": 2848,
-      "cost_proxy": 3404,
-      "bops": 10256,
+      "cost_proxy": 3428,
+      "bops": 8036,
       "acc_bits": [
         7,
-        11,
-        11,
+        10,
+        10,
         11
       ]
     },
@@ -23,11 +23,10 @@
         "n_out": 32,
         "weight_bits": 4,
         "in_bits": 1,
-        "act_bits": 4,
+        "act_bits": 3,
         "acc_bits": 7,
-        "nonzero_weights": 280,
+        "nonzero_weights": 281,
         "shifts": [
-          -1,
           0,
           1
         ]
@@ -36,10 +35,10 @@
         "n_in": 32,
         "n_out": 32,
         "weight_bits": 4,
-        "in_bits": 4,
-        "act_bits": 4,
-        "acc_bits": 11,
-        "nonzero_weights": 293,
+        "in_bits": 3,
+        "act_bits": 3,
+        "acc_bits": 10,
+        "nonzero_weights": 286,
         "shifts": [
           0,
           1,
@@ -50,12 +49,13 @@
         "n_in": 32,
         "n_out": 32,
         "weight_bits": 4,
-        "in_bits": 4,
-        "act_bits": 4,
-        "acc_bits": 11,
-        "nonzero_weights": 248,
+        "in_bits": 3,
+        "act_bits": 3,
+        "acc_bits": 10,
+        "nonzero_weights": 259,
         "shifts": [
           0,
+          1,
           2,
           3
         ]
@@ -64,10 +64,10 @@
         "n_in": 32,
         "n_out": 1,
         "weight_bits": 4,
-        "in_bits": 4,
+        "in_bits": 3,
         "act_bits": null,
         "acc_bits": 11,
-        "nonzero_weights": 30,
+        "nonzero_weights": 31,
         "shifts": null
       }
     ]
@@ -84,18 +84,18 @@
       "0.005": 166666
     },
     "mismatches": 0,
-    "flip_fraction": 0.082038,
+    "flip_fraction": 0.082042,
     "compared": "output accumulator, exactly"
   },
   "exhaustive": {
     "inputs": 16777216,
     "mismatches": 0,
-    "flip_fraction": 0.3251637816429138,
-    "truth_table": "runs/golden/si1000-cz-var/d3-si1000-cz-var-w32x3-p0.3-w4a4-sp70/truth_table.bin",
+    "flip_fraction": 0.2988753318786621,
+    "truth_table": "runs/golden/si1000-cz-var/d3-si1000-cz-var-w32x3-p0.3-w4a3-sp70/truth_table.bin",
     "truth_table_bytes": 2097152,
-    "truth_table_sha256": "66dd072ece1b2e320d6d7b9e1d1cff8d23fdba3a20dbc334c2dd2b60124d25bd",
+    "truth_table_sha256": "0be4c8407699552369fd19c527705ecbc676c68c526a952aa3e537a46a57a340",
     "format": "bit v (byte v >> 3, bit v & 7) = flip for input word v; bit i of v = detection event i",
-    "golden_seconds": 16.7
+    "golden_seconds": 16.9
   },
   "test_vectors": {
     "vectors": 4026,
@@ -112,7 +112,7 @@
       "stim p=0.5%": 500
     },
     "acc_bits": 11,
-    "flip_fraction": 0.15176353700943865
+    "flip_fraction": 0.14232488822652756
   },
   "qonnx": {
     "vectors": 4026,
@@ -155,9 +155,9 @@
     "arch": "arm64"
   },
   "git": {
-    "commit": "6c3eb8ef7183886e17da681f24bd6ccf79f63834",
-    "dirty": false
+    "commit": "6ceeea6aad2251075ed7ac9868fa798f2423951d",
+    "dirty": true
   },
-  "finished": "2026-12-25T10:38:20-05:00",
-  "wall_seconds": 49.8
+  "finished": "2026-12-28T11:01:26-05:00",
+  "wall_seconds": 49.5
 }
