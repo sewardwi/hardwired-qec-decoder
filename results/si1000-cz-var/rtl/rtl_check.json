@@ -355,7 +355,7 @@
      "checked": 4026,
      "cycles": 6635
     },
-    "seconds": 29.0
+    "seconds": 46.4
    },
    "synth": {
     "xc7": {
@@ -381,7 +381,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 1.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -403,7 +403,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 1.0
     },
     "ice40": {
      "target": "ice40",
@@ -419,7 +419,7 @@
       "SB_LUT4": 7178
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -436,11 +436,11 @@
       "TRELLIS_FF": 366
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "depth": {
      "depth": 18,
-     "seconds": 0.1
+     "seconds": 0.2
     }
    }
   },
@@ -761,7 +761,7 @@
      "cycles": 2000013,
      "offered": 1319987
     },
-    "seconds": 28.4
+    "seconds": 44.0
    },
    "synth": {
     "xc7": {
@@ -785,7 +785,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -807,7 +807,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "ice40": {
      "target": "ice40",
@@ -823,7 +823,7 @@
       "SB_LUT4": 6963
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "ecp5": {
      "target": "ecp5",
@@ -840,11 +840,11 @@
       "TRELLIS_FF": 1826
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "depth": {
      "depth": 11,
-     "seconds": 0.1
+     "seconds": 0.2
     }
    }
   },
@@ -1081,7 +1081,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 13.4
+    "seconds": 18.2
    },
    "synth": {
     "xc7": {
@@ -1107,7 +1107,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -1128,7 +1128,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "ice40": {
      "target": "ice40",
@@ -1144,7 +1144,7 @@
       "SB_LUT4": 17317
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "ecp5": {
      "target": "ecp5",
@@ -1161,11 +1161,11 @@
       "TRELLIS_FF": 313
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "depth": {
      "depth": 23,
-     "seconds": 0.1
+     "seconds": 0.2
     }
    }
   },
@@ -1479,7 +1479,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 27.5
+    "seconds": 45.3
    },
    "synth": {
     "xc7": {
@@ -1505,7 +1505,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -1527,7 +1527,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "ice40": {
      "target": "ice40",
@@ -1883,7 +1883,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 28.2
+    "seconds": 44.9
    },
    "synth": {
     "xc7": {
@@ -1910,7 +1910,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.1
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -2288,7 +2288,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 27.0
+    "seconds": 47.2
    },
    "synth": {
     "xc7": {
@@ -2334,7 +2334,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.3
+     "seconds": 0.2
     },
     "ice40": {
      "target": "ice40",
@@ -2350,7 +2350,7 @@
       "SB_LUT4": 8968
      },
      "cached": true,
-     "seconds": 0.3
+     "seconds": 0.2
     },
     "ecp5": {
      "target": "ecp5",
@@ -2367,7 +2367,7 @@
       "TRELLIS_FF": 380
      },
      "cached": true,
-     "seconds": 0.3
+     "seconds": 0.2
     },
     "depth": {
      "depth": 19,
@@ -2692,7 +2692,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 27.5
+    "seconds": 46.6
    },
    "synth": {
     "xc7": {
@@ -2716,7 +2716,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -2753,7 +2753,7 @@
       "SB_LUT4": 11994
      },
      "cached": true,
-     "seconds": 0.3
+     "seconds": 0.2
     },
     "ecp5": {
      "target": "ecp5",
@@ -3096,7 +3096,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 28.1
+    "seconds": 43.1
    },
    "synth": {
     "xc7": {
@@ -3122,7 +3122,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -3502,7 +3502,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 30.3
+    "seconds": 39.1
    },
    "synth": {
     "xc7": {
@@ -3583,7 +3583,7 @@
       "TRELLIS_FF": 377
      },
      "cached": true,
-     "seconds": 0.3
+     "seconds": 0.2
     },
     "depth": {
      "depth": 21,
@@ -3906,7 +3906,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 31.5
+    "seconds": 42.0
    },
    "synth": {
     "xc7": {
@@ -4308,7 +4308,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 33.8
+    "seconds": 44.9
    },
    "synth": {
     "xc7": {
@@ -4387,11 +4387,11 @@
       "TRELLIS_FF": 387
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 25,
-     "seconds": 0.2
+     "seconds": 0.3
     }
    }
   },
@@ -4711,7 +4711,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 33.8
+    "seconds": 43.2
    },
    "synth": {
     "xc7": {
@@ -4736,7 +4736,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -4758,7 +4758,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -5113,7 +5113,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 33.5
+    "seconds": 44.9
    },
    "synth": {
     "xc7": {
@@ -5177,7 +5177,7 @@
       "SB_LUT4": 25990
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -5194,11 +5194,11 @@
       "TRELLIS_FF": 687
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 25,
-     "seconds": 0.2
+     "seconds": 0.3
     }
    }
   },
@@ -5517,7 +5517,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 34.3
+    "seconds": 44.1
    },
    "synth": {
     "xc7": {
@@ -5543,7 +5543,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -5598,11 +5598,11 @@
       "TRELLIS_FF": 694
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 26,
-     "seconds": 0.2
+     "seconds": 0.3
     }
    }
   },
@@ -5921,7 +5921,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 34.8
+    "seconds": 48.3
    },
    "synth": {
     "xc7": {
@@ -5947,7 +5947,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -5969,7 +5969,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -6002,11 +6002,11 @@
       "TRELLIS_FF": 555
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 26,
-     "seconds": 0.2
+     "seconds": 0.3
     }
    }
   },
@@ -6326,7 +6326,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 35.9
+    "seconds": 46.9
    },
    "synth": {
     "xc7": {
@@ -6352,7 +6352,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -6374,7 +6374,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -6390,7 +6390,7 @@
       "SB_LUT4": 46788
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -6407,11 +6407,11 @@
       "TRELLIS_FF": 737
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.5
     },
     "depth": {
      "depth": 31,
-     "seconds": 0.2
+     "seconds": 0.5
     }
    }
   },
@@ -6732,7 +6732,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 40.3
+    "seconds": 49.8
    },
    "synth": {
     "xc7": {
@@ -6758,7 +6758,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -6780,7 +6780,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -6796,7 +6796,7 @@
       "SB_LUT4": 37532
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -6813,11 +6813,11 @@
       "TRELLIS_FF": 569
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "depth": {
      "depth": 27,
-     "seconds": 0.2
+     "seconds": 0.3
     }
    }
   },
@@ -7149,7 +7149,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 36.1
+    "seconds": 37.0
    },
    "synth": {
     "xc7": {
@@ -7198,7 +7198,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.3
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -7214,7 +7214,7 @@
       "SB_LUT4": 52966
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -7231,11 +7231,11 @@
       "TRELLIS_FF": 720
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "depth": {
      "depth": 29,
-     "seconds": 0.2
+     "seconds": 0.4
     }
    }
   },
@@ -7568,7 +7568,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 37.9
+    "seconds": 38.9
    },
    "synth": {
     "xc7": {
@@ -7594,7 +7594,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -7632,7 +7632,7 @@
       "SB_LUT4": 62628
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -7649,7 +7649,7 @@
       "TRELLIS_FF": 583
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 30,
@@ -7986,7 +7986,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 37.4
+    "seconds": 38.1
    },
    "synth": {
     "xc7": {
@@ -8085,10 +8085,10 @@
   "cpu_count": 10
  },
  "git": {
-  "commit": "ee64f3856887fff8d74cd22ac5c220cd4d6ff5b0",
-  "dirty": true
+  "commit": "c95dcd748c500ce24d7416d807ccf30170d1ca46",
+  "dirty": false
  },
- "finished": "2026-12-25T14:06:48-05:00",
- "wall_seconds": 99.7,
+ "finished": "2026-12-28T10:50:50-05:00",
+ "wall_seconds": 127.6,
  "passed": true
 }
