@@ -360,7 +360,7 @@
      "checked": 4026,
      "cycles": 6635
     },
-    "seconds": 44.6
+    "seconds": 79.6
    },
    "synth": {
     "xc7": {
@@ -383,7 +383,8 @@
       "LUT6": 281,
       "OBUF": 2
      },
-     "seconds": 13.8
+     "cached": true,
+     "seconds": 0.4
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -404,7 +405,8 @@
       "LUT5": 1,
       "OBUF": 2
      },
-     "seconds": 11.9
+     "cached": true,
+     "seconds": 0.5
     },
     "ice40": {
      "target": "ice40",
@@ -419,7 +421,8 @@
       "SB_DFFSR": 272,
       "SB_LUT4": 6003
      },
-     "seconds": 15.0
+     "cached": true,
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -435,11 +438,12 @@
       "PFUMX": 620,
       "TRELLIS_FF": 297
      },
-     "seconds": 15.8
+     "cached": true,
+     "seconds": 0.2
     },
     "depth": {
      "depth": 16,
-     "seconds": 6.7
+     "seconds": 0.3
     }
    }
   },
@@ -765,7 +769,7 @@
      "cycles": 2000013,
      "offered": 1319987
     },
-    "seconds": 43.8
+    "seconds": 77.6
    },
    "synth": {
     "xc7": {
@@ -788,7 +792,8 @@
       "LUT6": 302,
       "OBUF": 2
      },
-     "seconds": 10.9
+     "cached": true,
+     "seconds": 0.7
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -809,7 +814,8 @@
       "LUT5": 2,
       "OBUF": 2
      },
-     "seconds": 6.8
+     "cached": true,
+     "seconds": 0.5
     },
     "ice40": {
      "target": "ice40",
@@ -824,7 +830,8 @@
       "SB_DFFSR": 276,
       "SB_LUT4": 5826
      },
-     "seconds": 5.0
+     "cached": true,
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -840,11 +847,12 @@
       "PFUMX": 312,
       "TRELLIS_FF": 1607
      },
-     "seconds": 6.1
+     "cached": true,
+     "seconds": 0.2
     },
     "depth": {
      "depth": 12,
-     "seconds": 6.0
+     "seconds": 0.3
     }
    }
   },
@@ -1081,7 +1089,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 17.7
+    "seconds": 31.3
    },
    "synth": {
     "xc7": {
@@ -1107,7 +1115,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -1128,7 +1136,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -1144,7 +1152,7 @@
       "SB_LUT4": 17317
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -1161,11 +1169,11 @@
       "TRELLIS_FF": 313
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "depth": {
      "depth": 23,
-     "seconds": 0.1
+     "seconds": 0.4
     }
    }
   },
@@ -1485,7 +1493,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 43.6
+    "seconds": 78.1
    },
    "synth": {
     "xc7": {
@@ -1509,7 +1517,8 @@
       "MUXF7": 2,
       "OBUF": 2
      },
-     "seconds": 19.8
+     "cached": true,
+     "seconds": 0.5
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -1530,7 +1539,8 @@
       "LUT5": 1,
       "OBUF": 2
      },
-     "seconds": 15.2
+     "cached": true,
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -1545,7 +1555,8 @@
       "SB_DFFSR": 272,
       "SB_LUT4": 6682
      },
-     "seconds": 19.2
+     "cached": true,
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -1561,11 +1572,12 @@
       "PFUMX": 614,
       "TRELLIS_FF": 296
      },
-     "seconds": 18.8
+     "cached": true,
+     "seconds": 0.4
     },
     "depth": {
      "depth": 16,
-     "seconds": 5.6
+     "seconds": 0.3
     }
    }
   },
@@ -1887,7 +1899,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 40.9
+    "seconds": 80.8
    },
    "synth": {
     "xc7": {
@@ -1913,7 +1925,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.2
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -1935,7 +1947,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -1951,7 +1963,7 @@
       "SB_LUT4": 8571
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -1968,11 +1980,11 @@
       "TRELLIS_FF": 301
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 18,
-     "seconds": 0.1
+     "seconds": 0.3
     }
    }
   },
@@ -2295,7 +2307,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 45.5
+    "seconds": 82.1
    },
    "synth": {
     "xc7": {
@@ -2320,7 +2332,8 @@
       "MUXF8": 1,
       "OBUF": 2
      },
-     "seconds": 31.1
+     "cached": true,
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -2341,7 +2354,8 @@
       "LUT5": 5,
       "OBUF": 2
      },
-     "seconds": 26.7
+     "cached": true,
+     "seconds": 0.5
     },
     "ice40": {
      "target": "ice40",
@@ -2356,7 +2370,8 @@
       "SB_DFFSR": 276,
       "SB_LUT4": 10565
      },
-     "seconds": 32.2
+     "cached": true,
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -2372,11 +2387,12 @@
       "PFUMX": 980,
       "TRELLIS_FF": 301
      },
-     "seconds": 31.7
+     "cached": true,
+     "seconds": 0.3
     },
     "depth": {
      "depth": 21,
-     "seconds": 8.0
+     "seconds": 0.3
     }
    }
   },
@@ -2697,7 +2713,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 41.4
+    "seconds": 79.0
    },
    "synth": {
     "xc7": {
@@ -2723,7 +2739,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -2745,7 +2761,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -2761,7 +2777,7 @@
       "SB_LUT4": 11030
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -2778,11 +2794,11 @@
       "TRELLIS_FF": 377
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 21,
-     "seconds": 0.2
+     "seconds": 0.3
     }
    }
   },
@@ -3103,7 +3119,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 44.1
+    "seconds": 83.6
    },
    "synth": {
     "xc7": {
@@ -3126,7 +3142,8 @@
       "LUT6": 565,
       "OBUF": 2
      },
-     "seconds": 32.3
+     "cached": true,
+     "seconds": 0.4
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -3147,7 +3164,8 @@
       "LUT5": 1,
       "OBUF": 2
      },
-     "seconds": 27.4
+     "cached": true,
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -3162,7 +3180,8 @@
       "SB_DFFSR": 275,
       "SB_LUT4": 11704
      },
-     "seconds": 37.7
+     "cached": true,
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -3178,11 +3197,12 @@
       "PFUMX": 1171,
       "TRELLIS_FF": 300
      },
-     "seconds": 32.7
+     "cached": true,
+     "seconds": 0.3
     },
     "depth": {
      "depth": 19,
-     "seconds": 8.5
+     "seconds": 0.3
     }
    }
   },
@@ -3500,7 +3520,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 40.0
+    "seconds": 73.6
    },
    "synth": {
     "xc7": {
@@ -3525,7 +3545,8 @@
       "MUXF8": 4,
       "OBUF": 2
      },
-     "seconds": 41.0
+     "cached": true,
+     "seconds": 0.2
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -3546,7 +3567,8 @@
       "LUT5": 2,
       "OBUF": 2
      },
-     "seconds": 45.2
+     "cached": true,
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -3561,7 +3583,8 @@
       "SB_DFFSR": 473,
       "SB_LUT4": 13503
      },
-     "seconds": 49.4
+     "cached": true,
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -3577,11 +3600,12 @@
       "PFUMX": 1634,
       "TRELLIS_FF": 498
      },
-     "seconds": 51.4
+     "cached": true,
+     "seconds": 0.3
     },
     "depth": {
      "depth": 24,
-     "seconds": 9.8
+     "seconds": 0.3
     }
    }
   },
@@ -3901,7 +3925,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 36.5
+    "seconds": 75.8
    },
    "synth": {
     "xc7": {
@@ -3926,7 +3950,8 @@
       "MUXF8": 1,
       "OBUF": 2
      },
-     "seconds": 46.2
+     "cached": true,
+     "seconds": 0.4
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -3947,7 +3972,8 @@
       "LUT5": 1,
       "OBUF": 2
      },
-     "seconds": 44.0
+     "cached": true,
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -3962,7 +3988,8 @@
       "SB_DFFSR": 274,
       "SB_LUT4": 14292
      },
-     "seconds": 52.4
+     "cached": true,
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -3978,11 +4005,12 @@
       "PFUMX": 1393,
       "TRELLIS_FF": 299
      },
-     "seconds": 50.3
+     "cached": true,
+     "seconds": 0.4
     },
     "depth": {
      "depth": 21,
-     "seconds": 10.4
+     "seconds": 0.4
     }
    }
   },
@@ -4301,7 +4329,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 33.8
+    "seconds": 75.9
    },
    "synth": {
     "xc7": {
@@ -4325,7 +4353,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.5
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -4347,7 +4375,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -4363,7 +4391,7 @@
       "SB_LUT4": 15444
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -4380,11 +4408,11 @@
       "TRELLIS_FF": 387
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.5
     },
     "depth": {
      "depth": 25,
-     "seconds": 0.1
+     "seconds": 0.5
     }
    }
   },
@@ -4704,7 +4732,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 35.7
+    "seconds": 75.1
    },
    "synth": {
     "xc7": {
@@ -4729,7 +4757,8 @@
       "MUXF8": 1,
       "OBUF": 2
      },
-     "seconds": 62.0
+     "cached": true,
+     "seconds": 0.4
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -4750,7 +4779,8 @@
       "LUT5": 4,
       "OBUF": 2
      },
-     "seconds": 61.1
+     "cached": true,
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -4765,7 +4795,8 @@
       "SB_DFFSR": 364,
       "SB_LUT4": 19093
      },
-     "seconds": 81.6
+     "cached": true,
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -4781,11 +4812,12 @@
       "PFUMX": 2387,
       "TRELLIS_FF": 389
      },
-     "seconds": 81.9
+     "cached": true,
+     "seconds": 0.3
     },
     "depth": {
      "depth": 24,
-     "seconds": 12.1
+     "seconds": 0.3
     }
    }
   },
@@ -5107,7 +5139,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 37.0
+    "seconds": 79.1
    },
    "synth": {
     "xc7": {
@@ -5131,7 +5163,8 @@
       "MUXF7": 1,
       "OBUF": 2
      },
-     "seconds": 110.1
+     "cached": true,
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -5152,7 +5185,8 @@
       "LUT5": 4,
       "OBUF": 2
      },
-     "seconds": 82.4
+     "cached": true,
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -5167,7 +5201,8 @@
       "SB_DFFSR": 364,
       "SB_LUT4": 25428
      },
-     "seconds": 564.0
+     "cached": true,
+     "seconds": 0.5
     },
     "ecp5": {
      "target": "ecp5",
@@ -5183,11 +5218,12 @@
       "PFUMX": 2509,
       "TRELLIS_FF": 389
      },
-     "seconds": 284.0
+     "cached": true,
+     "seconds": 0.5
     },
     "depth": {
      "depth": 25,
-     "seconds": 12.7
+     "seconds": 0.3
     }
    }
   },
@@ -5506,7 +5542,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 34.0
+    "seconds": 76.6
    },
    "synth": {
     "xc7": {
@@ -5532,7 +5568,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -5554,7 +5590,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -5570,7 +5606,7 @@
       "SB_LUT4": 26550
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -5587,11 +5623,11 @@
       "TRELLIS_FF": 555
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "depth": {
      "depth": 26,
-     "seconds": 0.1
+     "seconds": 0.3
     }
    }
   },
@@ -5916,7 +5952,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 37.9
+    "seconds": 80.1
    },
    "synth": {
     "xc7": {
@@ -5941,7 +5977,8 @@
       "MUXF8": 2,
       "OBUF": 2
      },
-     "seconds": 418.8
+     "cached": true,
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -5961,7 +5998,8 @@
       "LUT4": 21,
       "OBUF": 2
      },
-     "seconds": 199.5
+     "cached": true,
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -5976,7 +6014,8 @@
       "SB_DFFSR": 367,
       "SB_LUT4": 30602
      },
-     "seconds": 461.3
+     "cached": true,
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -5992,11 +6031,12 @@
       "PFUMX": 3513,
       "TRELLIS_FF": 392
      },
-     "seconds": 473.7
+     "cached": true,
+     "seconds": 0.4
     },
     "depth": {
      "depth": 29,
-     "seconds": 13.8
+     "seconds": 0.3
     }
    }
   },
@@ -6326,7 +6366,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 40.5
+    "seconds": 86.7
    },
    "synth": {
     "xc7": {
@@ -6350,7 +6390,8 @@
       "MUXF7": 1,
       "OBUF": 2
      },
-     "seconds": 609.4
+     "cached": true,
+     "seconds": 0.2
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -6370,7 +6411,8 @@
       "LUT4": 22,
       "OBUF": 2
      },
-     "seconds": 357.4
+     "cached": true,
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -6385,7 +6427,8 @@
       "SB_DFFSR": 369,
       "SB_LUT4": 42637
      },
-     "seconds": 763.9
+     "cached": true,
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -6401,11 +6444,12 @@
       "PFUMX": 3476,
       "TRELLIS_FF": 394
      },
-     "seconds": 714.1
+     "cached": true,
+     "seconds": 0.4
     },
     "depth": {
      "depth": 28,
-     "seconds": 20.6
+     "seconds": 0.4
     }
    }
   },
@@ -6726,7 +6770,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 35.3
+    "seconds": 77.7
    },
    "synth": {
     "xc7": {
@@ -6752,7 +6796,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -6774,7 +6818,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -6790,7 +6834,7 @@
       "SB_LUT4": 37532
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -6807,11 +6851,11 @@
       "TRELLIS_FF": 569
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "depth": {
      "depth": 27,
-     "seconds": 0.1
+     "seconds": 0.4
     }
    }
   },
@@ -7141,7 +7185,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 38.4
+    "seconds": 53.1
    },
    "synth": {
     "xc7": {
@@ -7166,7 +7210,8 @@
       "MUXF8": 1,
       "OBUF": 2
      },
-     "seconds": 471.4
+     "cached": true,
+     "seconds": 0.4
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -7187,7 +7232,8 @@
       "LUT5": 3,
       "OBUF": 2
      },
-     "seconds": 74.4
+     "cached": true,
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -7202,7 +7248,8 @@
       "SB_DFFSR": 550,
       "SB_LUT4": 44268
      },
-     "seconds": 648.8
+     "cached": true,
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -7218,11 +7265,12 @@
       "PFUMX": 4748,
       "TRELLIS_FF": 575
      },
-     "seconds": 615.8
+     "cached": true,
+     "seconds": 0.3
     },
     "depth": {
      "depth": 27,
-     "seconds": 22.9
+     "seconds": 0.4
     }
    }
   },
@@ -7554,7 +7602,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 35.7
+    "seconds": 52.9
    },
    "synth": {
     "xc7": {
@@ -7580,7 +7628,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -7603,7 +7651,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -7619,7 +7667,7 @@
       "SB_LUT4": 52966
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -7636,11 +7684,11 @@
       "TRELLIS_FF": 720
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "depth": {
      "depth": 29,
-     "seconds": 0.1
+     "seconds": 0.3
     }
    }
   },
@@ -7973,7 +8021,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 40.8
+    "seconds": 56.5
    },
    "synth": {
     "xc7": {
@@ -7999,7 +8047,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -8021,7 +8069,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ice40": {
      "target": "ice40",
@@ -8037,7 +8085,7 @@
       "SB_LUT4": 62628
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.3
     },
     "ecp5": {
      "target": "ecp5",
@@ -8054,11 +8102,11 @@
       "TRELLIS_FF": 583
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "depth": {
      "depth": 30,
-     "seconds": 0.1
+     "seconds": 0.3
     }
    }
   },
@@ -8391,7 +8439,7 @@
      "cycles": 2000009,
      "offered": 1319987
     },
-    "seconds": 40.1
+    "seconds": 55.1
    },
    "synth": {
     "xc7": {
@@ -8415,7 +8463,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.3
     },
     "xc7-carry": {
      "target": "xc7-carry",
@@ -8437,7 +8485,7 @@
       "OBUF": 2
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "ice40": {
      "target": "ice40",
@@ -8453,7 +8501,7 @@
       "SB_LUT4": 77921
      },
      "cached": true,
-     "seconds": 0.1
+     "seconds": 0.4
     },
     "ecp5": {
      "target": "ecp5",
@@ -8470,11 +8518,11 @@
       "TRELLIS_FF": 771
      },
      "cached": true,
-     "seconds": 0.2
+     "seconds": 0.4
     },
     "depth": {
      "depth": 33,
-     "seconds": 0.1
+     "seconds": 0.4
     }
    }
   }
@@ -8490,10 +8538,10 @@
   "cpu_count": 10
  },
  "git": {
-  "commit": "6ceeea6aad2251075ed7ac9868fa798f2423951d",
-  "dirty": true
+  "commit": "e03e546024886170a5e33f6edc3b44f6c6005f2d",
+  "dirty": false
  },
- "finished": "2026-12-28T11:25:30-05:00",
- "wall_seconds": 1392.7,
+ "finished": "2026-12-28T13:28:31-05:00",
+ "wall_seconds": 213.2,
  "passed": true
 }
