@@ -6,12 +6,13 @@ A small neural-network decoder for the surface code, compiled into fixed-functio
 
 The network's weights are constants built into the circuit. There's no weight memory and no processor. Detection events go in, and a "logical flip / no flip" bit comes out a fixed number of clock cycles later. The goal is to match a standard matching decoder (PyMatching) on accuracy, with tens of nanoseconds of latency instead of software timescales.
 
-> **Status:** Phases 1–3 are done, all at d=3 under hardware-realistic noise:
+> **Status:** Phases 1–3 and the generated-Verilog half of Phase 4 are done, all at d=3 under hardware-realistic noise:
 > - the simulation and PyMatching baseline;
 > - a float NN decoder that matches or beats PyMatching;
-> - a quantized, pruned version that still matches PyMatching, plus its integer reference model, which is checked bit for bit on all 2^24 possible inputs.
+> - a quantized, pruned version that still matches PyMatching, plus its integer reference model;
+> - Verilog generated from that model, which matches it bit for bit on all 2^24 possible inputs, with Yosys resource estimates.
 >
-> The code is in [`qecdec/`](qecdec/), with tests in [`tests/`](tests/) that run in CI on every push and pull request. Generating the RTL (Phase 4) is next. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+> The code is in [`qecdec/`](qecdec/) and [`hw/`](hw/), with tests in [`tests/`](tests/) that run in CI on every push and pull request. Next: the clock speed (place and route), and the hls4ml comparison. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
 
 ## Approach
 
@@ -56,11 +57,44 @@ The float models from the previous section, retrained with 2–8-bit weights and
 - **Accuracy:** its logical error rate is 0.96–1.01× PyMatching's across the target range, on the test shots and again on fresh shots.
 - **Cost:** quantizing and pruning used up the float model's margin: its error rate is 10–14% above the float version's.
 - **No penalty, at twice the cost:** 3 hidden layers of 16 units with 8-bit weights, unpruned, matches its float version within error bars, at 2.1× the cost.
-- **At the operating point it ties PyMatching.** At p = 0.2–0.3%, where today's chips sit, it's 0.99–1.01× PyMatching; its 4% advantage is at lower p. Models that beat PyMatching there by 4–9% cost 2–2.5× as much. Which one becomes the headline will be decided after synthesis in Phase 4 ([docs/PLAN.md](docs/PLAN.md), Phase 3).
+- **At the operating point it ties PyMatching.** At p = 0.2–0.3%, where today's chips sit, it's 0.99–1.01× PyMatching; its 4% advantage is at lower p. The next section has what the models that beat PyMatching there cost in hardware.
 
 ![LER relative to PyMatching vs. cost proxy for every quantized and pruned model](results/si1000-cz-var/quant/quant_pareto.png)
 
 The chosen model's integer reference model ([`qecdec/golden.py`](qecdec/golden.py)) is the spec for the hardware. It agrees with the Brevitas model on 10^6 Stim shots and on all 2^24 possible inputs. Its integer weights, QONNX export and `$readmemh` test vectors are in [`results/si1000-cz-var/golden/`](results/si1000-cz-var/golden/). Data for every model: [`results/si1000-cz-var/quant/quant_models.csv`](results/si1000-cz-var/quant/quant_models.csv).
+
+## Hardware (d = 3)
+
+[`hw/gen_rtl.py`](hw/gen_rtl.py) turns the integer reference model into Verilog with the weights built in as constants:
+- **No multipliers:** each input bit switches a constant into a sum, and each 4-bit × 4-bit product is at most two shifted copies of the activation.
+- **No wasted logic:** every sum is exactly as wide as its range, and units that are constant or unused are removed.
+- **Pipelined:** one register per layer, so a new syndrome can go in every clock cycle and its answer comes out 5 cycles later.
+
+The chosen model's Verilog is [`hw/rtl/qec_decoder.v`](hw/rtl/qec_decoder.v). It passes these checks:
+- `verilator --lint-only -Wall` reports nothing;
+- its output matches the reference model's on all 16,777,216 possible inputs, in Verilator;
+- a 2-million-cycle random stream with gaps and resets, checking every cycle;
+- an Icarus Verilog testbench that also checks each output's latency.
+
+Yosys's estimates, before place and route:
+
+| Target | LUTs | Flip-flops | DSPs | Fits on |
+|---|---|---|---|---|
+| Artix-7 (`synth_xilinx`) | 5,960 | 368 | 0 | Arty A7-35T (29%), PYNQ-Z2 (11%) |
+| ECP5 (`synth_ecp5`) | 7,339 LUT4 | 366 | 0 | ECP5-25F (35%) and up |
+| iCE40 (`synth_ice40`) | 7,178 LUT4 | 368 | 0 | not comfortably (93% of an HX8K) |
+
+The clock speed isn't measured yet: that needs place and route (nextpnr or Vivado).
+
+**Every model Phase 3 kept was also generated, checked on all 2^24 inputs, and synthesized.**
+- Phase 3's cost estimate turned out to be a poor guide to real LUTs, because it ignored activation width.
+- Bit operations (nonzero weights × weight bits × input bits) predict LUTs much better.
+- The models that beat PyMatching by about 5% at p = 0.2–0.3% need about 13,000 LUTs, 2.2× the chosen model.
+- Some models Phase 3 didn't keep are smaller than the chosen model and as accurate. The next step is to re-select with the better cost estimate ([docs/PLAN.md](docs/PLAN.md), Phase 4).
+
+![Accuracy vs. synthesized LUTs for every model Phase 3 kept, and LUTs vs. two cost estimates](results/si1000-cz-var/rtl/rtl_cost.png)
+
+Data: [`results/si1000-cz-var/rtl/rtl_designs.csv`](results/si1000-cz-var/rtl/rtl_designs.csv).
 
 ## Toolchain
 
@@ -69,7 +103,7 @@ The chosen model's integer reference model ([`qecdec/golden.py`](qecdec/golden.p
 | Simulation and baseline | Stim, PyMatching, Sinter |
 | Training | PyTorch, Brevitas (quantization-aware training) |
 | RTL | Python Verilog generator, or hls4ml with Vitis HLS |
-| Verification | Verilator, Icarus Verilog, cocotb |
+| Verification | Verilator (C++ testbench), Icarus Verilog |
 | Synthesis | Yosys (on macOS), Vivado (Linux/Windows only) |
 
 Everything up to synthesis estimates runs on macOS. Vivado and Vitis HLS need an x86 Linux or Windows machine.
@@ -86,6 +120,8 @@ uv run scripts/nn_float_sweep.py         # train and score the 24 NN models: res
 uv run scripts/reference_decoders.py     # correlated-matching and lookup-table tables (docs/PLAN.md §2)
 uv run scripts/quant_sweep.py            # quantize and prune them: results/si1000-cz-var/quant/ (~75 min)
 uv run scripts/golden_check.py           # check and export the chosen model: results/si1000-cz-var/golden/ (~1 min)
+uv run hw/gen_rtl.py                     # generate its Verilog: hw/rtl/qec_decoder.v
+uv run scripts/rtl_check.py              # verify and synthesize the RTL: results/si1000-cz-var/rtl/ (~2.5 h; minutes when cached)
 uv run python -m qecdec.reference        # re-measure the reference counts the tests use
 uv run reference/baseline_numbers.py     # the uniform-noise reference table in docs/PLAN.md §2
 ```
