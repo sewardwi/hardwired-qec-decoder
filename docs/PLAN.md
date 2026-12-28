@@ -244,17 +244,20 @@ hardwired-qec-decoder/
 │   ├── evaluate.py           # LER sweeps, error bars, Sinter custom-decoder wrapper
 │   ├── reference.py          # reference PyMatching counts, SI1000 and uniform (tests and sweep checks)
 │   ├── golden.py             # integer-only reference model (the RTL spec)
-│   └── export.py             # integer weights, test vectors, QONNX
+│   ├── export.py             # integer weights, test vectors, QONNX
+│   ├── rtl.py                # golden model → hardwired Verilog (Track B)
+│   └── hwtools.py            # runs Verilator, Icarus and Yosys on the generated RTL
 ├── hw/
-│   ├── gen_rtl.py            # Python → Verilog generator (Track B)
-│   ├── rtl/                  # generated + hand-written Verilog
-│   ├── tb/                   # Verilator C++ / cocotb testbenches
+│   ├── gen_rtl.py            # Python → Verilog generator (Track B; the code is qecdec/rtl.py)
+│   ├── rtl/                  # generated Verilog: qec_decoder.v for the chosen model (committed)
+│   ├── tb/                   # Verilator C++ and Icarus testbenches
 │   ├── hls/                  # hls4ml projects (Track A, generated)
 │   ├── synth/                # Yosys scripts; Vivado Tcl (non-project mode); constraints
 │   └── harness/              # on-board measurement harness (BRAM vectors, counters, UART/AXI)
 ├── tests/                    # pytest: sim sanity, golden == quantized model, etc.
 ├── scripts/                  # sweeps and plots: baseline_sweep.py (Phase 1); nn_float_sweep.py,
-│                             #   reference_decoders.py (Phase 2); quant_sweep.py, golden_check.py (Phase 3)
+│                             #   reference_decoders.py (Phase 2); quant_sweep.py, golden_check.py (Phase 3);
+│                             #   rtl_check.py (Phase 4)
 ├── results/<noise>/          # si1000/ and uniform/: CSVs, plots, run records, kept models (small files only)
 ├── runs/                     # (not committed) trained-model checkpoints, cached by settings
 └── .cache/                   # (not committed) built lookup tables
@@ -477,7 +480,7 @@ Where it falls short:
 - **At the realistic operating point the chosen model only ties PyMatching.** Willow-class chips sit at about p = 0.15–0.3%. There it's 0.98–1.01× PyMatching (0.99× at 0.2%, 1.01× at 0.3%). Its 4% advantage is at the low end of the range, and at p = 0.5% it's 3% worse.
 - **It gives up the float model's margin.** The float 32×3 is 0.84–0.91× PyMatching, close to the lookup table (0.82–0.87×), which estimates the best possible d=3 decoder.
 - **Stronger software decoders beat it.** Correlated matching is 6–8% better than plain PyMatching at d=3 and p = 0.2–0.3% (§2), so the chosen model would lose to it there.
-- **The cost proxy isn't hardware cost.** It ignores activation width (which sets multiplier size), adder trees and pipeline registers. Real LUT counts could reorder the front.
+- **The cost proxy isn't hardware cost.** It ignores activation width (which sets multiplier size), adder trees and pipeline registers. Real LUT counts could reorder the front. *They do: Phase 4 found smaller models with the same accuracy (Track B).*
 - **d=3 demonstrates the approach, not a useful memory.** At p = 0.3%, PyMatching itself fails on 2.6% of 3-round shots. Everything here is also simulated noise.
 
 **Open: the headline model.** The chosen model answers "what's the cheapest network that matches PyMatching?" That's a clean result, but "as accurate as software, and faster" is a weaker headline than "more accurate, and faster". At the operating point, only the 6-bit models clearly beat PyMatching. All of these are kept in [`results/si1000-cz-var/quant/models/`](../results/si1000-cz-var/quant/models/), and `scripts/golden_check.py --model NAME` exports any of them:
@@ -485,12 +488,12 @@ Where it falls short:
 | Model | Cost proxy (× chosen) | ÷ PyMatching at p = 0.2% / 0.3% | ÷ PyMatching, p = 0.05–0.3% |
 |---|---|---|---|
 | 32×3 w4a4, 70% pruned (chosen) | 3,404 (1×) | 0.99 / 1.01 | 0.96–1.01 |
-| 32×3 w4a4, 60% pruned | 4,528 (1.3×) | 0.96 / 0.99 | 0.92–0.99 |
+| 32×3 w4a4, 60% pruned | 4,528 (1.3×) | 0.96 / 0.98 | 0.92–0.99 |
 | 32×3 w6a6, 60% pruned | 6,906 (2.0×) | 0.93 / 0.96 | 0.89–0.96 |
 | 16×3 w8a6 (lossless) | 7,096 (2.1×) | 0.95 / 0.99 | 0.92–0.99 |
 | 32×3 w6a6, 50% pruned | 8,592 (2.5×) | 0.91 / 0.94 | 0.87–0.94 |
 
-Phase 4 builds the chosen model and these candidates. The headline is picked from real LUT counts and clock speed (§9).
+Phase 4 builds the chosen model and these candidates. The headline is picked from real LUT counts and clock speed (§9). *Phase 4 update: in real LUTs these candidates cost 1.6–3.9× the chosen model, not 1.3–2.5× (Phase 4, Track B).*
 
 **Deliverable:** a Pareto plot of LER vs. cost proxy and the chosen model. *Done: `quant_pareto.png` and `quant_ler.png` above. The chosen model and its exports are in `results/si1000-cz-var/golden/`.*
 **Exit:** the quantized model's LER is within error bars of the float model's (or the penalty is small and documented), and the golden model matches exactly. **Done (2026-12-23).**
@@ -511,13 +514,23 @@ There are two tracks. **Track B is the main track because it runs entirely on th
 
 #### Track B: generated "hardwired" Verilog
 
-- [ ] `hw/gen_rtl.py` reads the integer weights and emits Verilog:
+- [x] `hw/gen_rtl.py` reads the integer weights and emits Verilog:
   - **Layer 1:** `acc_j = b_j + (x[0] ? w0j : 0) + (x[1] ? w1j : 0) + …`. Zero weights are left out entirely, and there are no multipliers.
   - **ReLU + requantize:** clamp negatives to 0, apply an arithmetic right shift, and saturate to the activation width. The shift is per unit, from `weights.json`, and can be negative (a left shift): the chosen model's first layer has some.
   - **Later layers:** multiply activations by constant weights. Synthesis turns constant multiplies into shift-and-add logic.
   - **Output:** the sign bit of the final accumulator.
   - **Pipeline:** register between layers, with an option to split large adder trees across stages to raise Fmax. A valid bit travels alongside the data.
-- [ ] **Interface:**
+
+  *Done: the generator is [`qecdec/rtl.py`](../qecdec/rtl.py), and `hw/gen_rtl.py` is its command line. The chosen model's RTL is committed as [`hw/rtl/qec_decoder.v`](../hw/rtl/qec_decoder.v), with a JSON summary beside it, and a test fails if it goes out of date. Beyond the plan:*
+  - **Constant multiplies are written out** as canonical signed digits, i.e. shifted copies of the activation, rather than left to synthesis. A 4-bit weight needs at most two copies.
+  - **Exact widths.** Interval analysis gives each unit's exact accumulator range. Every sum is as narrow as that range allows: 4–7 bits in layer 1, 8–11 bits after it. ReLU and saturation logic is generated only where the range can reach it.
+  - **Dead logic is removed.**
+    - Units whose activation is constant (2 in layer 2, 4 in layer 3) are folded into the next layer's biases.
+    - Units that nothing reads are dropped.
+    - That leaves 89 of the 96 hidden units, with 1,197 addends in all.
+  - **Sums are split by sign.** Each accumulator is (sum of the positive addends) − (sum of the negative addends), each summed unsigned at its own width. That's 4–6% fewer LUTs than mixed-sign sums.
+  - **Pipeline:** one register on the inputs, one per hidden layer and one on the output: **latency 5 cycles at II = 1**. `--split K` also registers partial sums of K addends, which adds one stage per layer.
+- [x] **Interface:**
 
   ```verilog
   module qec_decoder #(parameter N_DET = 24) (
@@ -528,20 +541,95 @@ There are two tracks. **Track B is the main track because it runs entirely on th
       output wire             out_flip
   );  // fixed latency L cycles, II = 1 (one new syndrome per cycle)
   ```
-- [ ] **Verification:**
-  - [ ] `verilator --lint-only -Wall` reports no warnings.
-  - [ ] Verilator testbench (C++ or cocotb): stream the Phase 3 vectors through the design and compare against the expected outputs. Then run **all 2^24 inputs** against the golden truth table. At Verilator speeds this takes minutes for a design this small.
-  - [ ] Icarus + VCD for quick waveform debugging.
-  - [ ] Reset and back-pressure-free streaming tests (valid gaps, back-to-back inputs).
-- [ ] **Resource estimates on the Mac:**
+
+  *Done, with one change: `N_DET` and `LATENCY` are `localparam`s, because the weights fix both. `rst` is synchronous and clears only the valid bits.*
+- [x] **Verification:**
+  - [x] `verilator --lint-only -Wall` reports no warnings. *Clean, with and without `--split`.*
+  - [x] Verilator testbench (C++ or cocotb): stream the Phase 3 vectors through the design and compare against the expected outputs. Then run **all 2^24 inputs** against the golden truth table. At Verilator speeds this takes minutes for a design this small.
+    - *Done in C++: [`hw/tb/tb_qec_decoder.cpp`](../hw/tb/tb_qec_decoder.cpp).*
+    - *The chosen model passes all 4,026 vectors, then all 16,777,216 inputs back to back against `golden_check.py`'s truth table, with 0 mismatches.*
+    - *That takes seconds, not minutes: 5 s to build and 3.5 s to run.*
+  - [x] Icarus + VCD for quick waveform debugging.
+    - *Done: [`hw/tb/tb_qec_decoder.v`](../hw/tb/tb_qec_decoder.v) runs the vectors with random gaps in `in_valid`.*
+    - *It checks each output's value and its exact latency.*
+    - *`+vcd=FILE` dumps the waveforms.*
+  - [x] Reset and back-pressure-free streaming tests (valid gaps, back-to-back inputs).
+    - *Done in the Verilator testbench's stream mode: 2M cycles with random gaps in `in_valid`, half the inputs sparse, and random resets lasting 1–4 cycles.*
+    - *It checks `out_valid` and `out_flip` every cycle against a delay-line model; 1,317,397 outputs were checked.*
+  - *Mutation checks, run by hand:*
+    - *These deliberate bugs are all caught: a bias off by one (wrong on 0.07% of inputs), a shift off by one, a dropped addend, a latency of 4 or 6, and a reset that doesn't clear the valid bits.*
+    - *Only the stream test catches the reset bug.*
+  - *In CI: [`tests/test_rtl.py`](../tests/test_rtl.py) runs the chosen model through lint, the vectors, all 2^24 inputs, a shorter stream test, and the Icarus testbench. It also checks that the testbench catches a wrong bias, and checks random models against their golden models on every input. The random models cover 1–4-bit activations, saturation, negative shifts, constant units, unused inputs, and `--split`.*
+- [x] **Resource estimates on the Mac:**
   - Yosys `synth_xilinx -family xc7` gives LUT, FF, and carry counts close to Vivado's.
   - `synth_ice40` and `synth_ecp5` answer whether the design fits on those parts.
-  - nextpnr gives real timing for iCE40/ECP5.
-- [ ] Sweep the Phase 3 Pareto models through Yosys, and replace the cost proxy with real LUT counts. Start with the chosen model and the candidates in Phase 3's "Open: the headline model" table, and pick the headline model from real LUT counts and Fmax (§9).
+  - nextpnr gives real timing for iCE40/ECP5. *Not done: nextpnr isn't installed (below).*
+- [x] Sweep the Phase 3 Pareto models through Yosys, and replace the cost proxy with real LUT counts. Start with the chosen model and the candidates in Phase 3's "Open: the headline model" table, and pick the headline model from real LUT counts and Fmax (§9).
+  - *Done: `scripts/rtl_check.py` generates, verifies, and synthesizes all 19 models Phase 3 kept, plus the chosen model with `--split 8`.*
+  - *Every design passes lint, all 2^24 inputs, and the stream test.*
+  - *The headline model isn't picked yet: see "Open: the headline model, in real LUTs" below.*
 
-**Expected order of magnitude:** a few pipeline stages at 200–300 MHz on Artix-7, i.e. **tens of ns** latency at II = 1. That's well under the 1 µs syndrome round.
+**Results.**
+- **How it was run:** `uv run scripts/rtl_check.py` with Yosys 0.71, Verilator 5.054 and Icarus 13.0 on the Mac.
+  - The first run takes about 2.5 h, almost all of it Yosys on the large models.
+  - After that it takes about 2 min, because synthesis results are cached by RTL, script and Yosys version.
+- **Data:** [`results/si1000-cz-var/rtl/`](../results/si1000-cz-var/rtl/): `rtl_designs.csv` (one row per design) and `rtl_check.json` (the run record).
+
+The chosen model, synthesized by Yosys:
+
+| Target | LUTs | FFs | Carry cells | DSPs | Fits on |
+|---|---|---|---|---|---|
+| Artix-7, `synth_xilinx` | 5,960 | 368 | 348 CARRY4 | 0 | Arty A7-35T (29% of 20,800), PYNQ-Z2 (11%) |
+| Artix-7, sums on the carry chain | 3,586 | 364 | 1,938 CARRY4 | 0 | (the same parts; see below) |
+| iCE40, `synth_ice40` | 7,178 LUT4 | 368 | 745 | 0 | HX8K only at 93%, too full to route reliably; not UP5K (136%) |
+| ECP5, `synth_ecp5` | 7,339 LUT4 | 366 | 585 CCU2C | 0 | ECP5-25F and up (35% of 24,288, counting each CCU2C as two LUT4s) |
+| Chosen with `--split 8` (Artix-7, `synth_xilinx`) | 4,979 | 1,828 | 672 CARRY4 | 0 | latency 9; logic depth 11 instead of 18 |
+
+![Accuracy vs. synthesized LUTs for every model Phase 3 kept, and LUTs vs. two cost estimates](../results/si1000-cz-var/rtl/rtl_cost.png)
+
+- **The two Artix-7 numbers bracket Vivado.**
+  - Yosys's default flow merges each long sum into one multi-input adder and builds it from LUTs.
+  - Keeping each two-input add on the carry chain (`alumacc -macc-only`, the `xc7-carry` target in `qecdec/hwtools.py`) uses 40% fewer LUTs but 5.6× the CARRY4s.
+  - Vivado's mapping is likely to land between the two. Its real numbers need Track A's VM.
+- **No clock speed yet.**
+  - Yosys's `sta` has no timing data for the Xilinx flip-flops, and nextpnr isn't installed.
+  - The stand-in is logic depth: 18 LUT levels in the slowest stage, on a generic 6-LUT mapping without carry chains, so it's only a proxy. `--split 8` cuts that to 11.
+  - Real Fmax needs nextpnr-ecp5 (from the OSS CAD Suite, not in Homebrew) or Vivado on the VM.
+- **What fits where:**
+  - **Arty A7-35T (20,800 LUTs):** every kept model up to 18,877 LUTs, under `synth_xilinx`. That's all of Phase 3's candidates except 32×3 w6a6 at 50% pruned (23,113).
+  - **ECP5-45F:** every model up to 32×3 w6a8 at 50% pruned (33,285 LUT4s).
+  - **iCE40:** only the smallest kept model fits comfortably (32×3 w4a4, 75% pruned: 5,673 LUT4s, 74% of an HX8K). None fits on an UP5K.
+
+**The cost proxy was a poor guide to LUTs.**
+- On the 19 kept models, the Phase 3 cost proxy (nonzero weights × weight bits) explains log LUTs with R² = 0.92.
+- Bit operations (BOPs: nonzero weights × weight bits × input bits) do much better, with R² = 0.99, at 0.45–0.66 LUTs per BOP.
+- The proxy's blind spot is activation width:
+  - each extra activation bit widens every multiply and sum in the next layer;
+  - so at the same proxy, 8-bit activations cost 1.5–1.7× as many LUTs as 4-bit ones.
+
+**Open: the headline model, in real LUTs.** Phase 3's candidates cost more than the cost proxy said:
+
+| Model | LUTs (× chosen) | Cost proxy (× chosen) | ÷ PyMatching at p = 0.2% / 0.3% |
+|---|---|---|---|
+| 32×3 w4a4, 70% pruned (chosen) | 5,960 (1×) | 3,404 (1×) | 0.99 / 1.01 |
+| 32×3 w4a4, 60% pruned | 9,294 (1.6×) | 4,528 (1.3×) | 0.96 / 0.98 |
+| 16×3 w8a6 (lossless) | 15,069 (2.5×) | 7,096 (2.1×) | 0.95 / 0.99 |
+| 32×3 w6a6, 60% pruned | 18,877 (3.2×) | 6,906 (2.0×) | 0.93 / 0.96 |
+| 32×3 w6a6, 50% pruned | 23,113 (3.9×) | 8,592 (2.5×) | 0.91 / 0.94 |
+
+- **Better options exist among the kept models.**
+  - 32×3 w4a3, 60% pruned: 7,052 LUTs (1.2×), 0.96 / 1.00.
+  - 32×3 w6a4, 60% pruned: 13,020 LUTs (2.2×), 0.94 / 0.95. That's about as accurate as the w6a6 60% candidate (0.93 / 0.96), for 69% of its LUTs.
+- **Phase 3 picked by the wrong cost, so the front is incomplete.**
+  - A quick look at models Phase 3 scored but didn't keep found several on the real-LUT front. Each was confirmed on fresh shots, regenerated, checked on all 2^24 inputs, and synthesized. This hasn't been rerun from committed code yet.
+  - **32×3 w4a3, 70% pruned:** 4,864 LUTs, 18% fewer than the chosen model, and as accurate at the operating point (0.98 / 1.01).
+  - **32×3 w6a3, 75% pruned:** 5,453 LUTs, smaller than the chosen model and slightly more accurate (0.98 / 1.00).
+  - **32×3 w6a4, 50% pruned:** 16,263 LUTs, 0.92 / 0.94. That's as accurate as the w6a6 50% candidate (0.91 / 0.94), for 70% of its LUTs.
+- **The next step is to re-select with BOPs as the cost** (or with real LUTs), then regenerate and re-verify the chosen model, before picking the headline (§9).
+
+**Expected order of magnitude:** a few pipeline stages at 200–300 MHz on Artix-7, i.e. **tens of ns** latency at II = 1. That's well under the 1 µs syndrome round. *So far: 5 cycles at II = 1. The clock speed is still unmeasured.*
 **Deliverable:** a comparison table of Track A vs. Track B: cycles, Fmax, ns, LUT, FF, DSP.
-**Exit:** the RTL matches the golden model bit for bit on all 2^24 inputs (d=3), and synthesis reports exist for the chosen model.
+**Exit:** the RTL matches the golden model bit for bit on all 2^24 inputs (d=3), and synthesis reports exist for the chosen model. **Track B: done (2026-12-25)**, with Yosys estimates. The clock speed and Vivado's numbers are still to come.
 
 ### Phase 5: FPGA implementation and on-board measurement (optional, ~2 weeks)
 
@@ -585,7 +673,7 @@ There are two tracks. **Track B is the main track because it runs entirely on th
 **Milestones:**
 - **M1:** baseline reproduced (end of Phase 1).
 - **M2:** quantized NN matches PyMatching at d=3 (end of Phase 3). **Reached (2026-12-23).**
-- **M3:** RTL verified exhaustively, with synthesis numbers (end of Phase 4). **This is a complete project on its own.**
+- **M3:** RTL verified exhaustively, with synthesis numbers (end of Phase 4). **This is a complete project on its own.** **Mostly reached (2026-12-25):** the RTL is verified on all 2^24 inputs and has Yosys resource estimates. The clock speed is still missing.
 - **M4:** latency measured on a board (end of Phase 5).
 
 ---
@@ -609,7 +697,7 @@ There are two tracks. **Track B is the main track because it runs entirely on th
 1. **How to get Vivado: decided (2026-11-30).** A cloud x86 Linux VM, set up when Phase 4 Track A starts ([VIVADO_CLOUD_VM.md](VIVADO_CLOUD_VM.md)).
 2. **Board:** PYNQ-Z2, Arty A7, or ECP5. Decide after Phase 4, once synthesis numbers exist.
 3. **Final scope:** stop at d=3 (M3/M4), or continue to d=5 and/or streaming decoding.
-4. **Headline model:** the cheapest model that matches PyMatching (Phase 3's chosen model, which ties PyMatching at p = 0.2–0.3%), or a 2–2.5× costlier one that beats it there by 4–9%. Decide in Phase 4, once synthesis gives real LUT counts and Fmax for each (Phase 3, "Open: the headline model").
+4. **Headline model:** the cheapest model that matches PyMatching (Phase 3's chosen model, which ties PyMatching at p = 0.2–0.3%), or a costlier one that beats it there. *In real LUTs (Phase 4, Track B): beating PyMatching by about 5% at p = 0.2–0.3% costs about 13k LUTs (2.2× the chosen model), and Phase 3's cost proxy didn't find the cheapest models. First re-select by BOPs or real LUTs, then decide, ideally with Fmax.*
 
 ---
 

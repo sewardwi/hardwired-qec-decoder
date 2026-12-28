@@ -28,5 +28,14 @@ jobs:
       - name: Install the locked environment
         run: uv sync --locked
 
+      # For the RTL tests (tests/test_rtl.py): lint, and simulate the generated Verilog
+      # against the golden model. Yosys isn't needed: no test synthesizes.
+      - name: Install Verilator and Icarus Verilog
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q verilator iverilog
+          verilator --version
+          iverilog -V 2>&1 | head -1
+
       - name: Run tests
         run: uv run pytest
