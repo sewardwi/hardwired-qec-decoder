@@ -61,7 +61,6 @@ BOARDS = {
     "ice40": {"iCE40 UP5K": 5_280, "iCE40 HX8K": 7_680},
     "ecp5": {"ECP5 LFE5U-25F": 24_288, "ECP5 LFE5U-45F": 43_848, "ECP5 LFE5U-85F": 83_640},
 }
-# The Phase 3 headline candidates (docs/PLAN.md, Phase 3, "Open: the headline model").
 # The headline candidates labeled in the plot (docs/PLAN.md, Phase 4); "(chosen)" is added
 # to whichever is quant.json's choice.
 CANDIDATES = {

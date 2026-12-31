@@ -56,8 +56,8 @@ The float models from the previous section, retrained with 2–8-bit weights and
 - **Size:** 857 nonzero 4-bit weights, with accumulators at most 11 bits wide.
 - **Accuracy:** its logical error rate is 0.95–1.01× PyMatching's across the target range, on the test shots and again on fresh shots.
 - **Cost:** quantizing and pruning used up the float model's margin: its error rate is 10–13% above the float version's.
-- **No penalty, at 3.5× the size:** 3 hidden layers of 16 units with 8-bit weights, unpruned, matches its float version within error bars.
-- **At the operating point it ties PyMatching.** At p = 0.2–0.3%, where today's chips sit, it's 0.98–1.01× PyMatching; its 4–5% advantage is at lower p. The next section has what the models that beat PyMatching there cost in hardware.
+- **No penalty, at 3.5× the bit operations (3.1× the LUTs):** 3 hidden layers of 16 units with 8-bit weights, unpruned, matches its float version within error bars.
+- **At the operating point it ties PyMatching.** At p = 0.2–0.3%, where today's chips sit, it's 0.98–1.01× PyMatching; its 3–5% advantage is at lower p. The next section has what the models that beat PyMatching there cost in hardware.
 
 ![LER relative to PyMatching vs. bit operations for every quantized and pruned model](results/si1000-cz-var/quant/quant_pareto.png)
 
@@ -82,7 +82,7 @@ Yosys's estimates, before place and route:
 |---|---|---|---|---|
 | Artix-7 (`synth_xilinx`) | 4,862 | 297 | 0 | Arty A7-35T (23%), PYNQ-Z2 (9%) |
 | ECP5 (`synth_ecp5`) | 5,836 LUT4 | 297 | 0 | ECP5-25F (29%) and up |
-| iCE40 (`synth_ice40`) | 6,003 LUT4 | 297 | 0 | iCE40 HX8K (78%), near the routing limit |
+| iCE40 (`synth_ice40`) | 6,003 LUT4 | 297 | 0 | iCE40 HX8K (78%), near the ~80% rule of thumb for routing |
 
 The clock speed isn't measured yet: that needs place and route (nextpnr or Vivado).
 
