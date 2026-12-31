@@ -61,12 +61,13 @@ BOARDS = {
     "ice40": {"iCE40 UP5K": 5_280, "iCE40 HX8K": 7_680},
     "ecp5": {"ECP5 LFE5U-25F": 24_288, "ECP5 LFE5U-45F": 43_848, "ECP5 LFE5U-85F": 83_640},
 }
-# The Phase 3 headline candidates (docs/PLAN.md, Phase 3, "Open: the headline model").
+# The headline candidates labeled in the plot (docs/PLAN.md, Phase 4); "(chosen)" is added
+# to whichever is quant.json's choice.
 CANDIDATES = {
-    "w32x3-p0.3-w4a4-sp70": "32×3 w4a4, 70% pruned (chosen)",
-    "w32x3-p0.3-w4a4-sp60": "32×3 w4a4, 60%",
-    "w32x3-p0.3-w6a6-sp60": "32×3 w6a6, 60%",
-    "w32x3-p0.3-w6a6-sp50": "32×3 w6a6, 50%",
+    "w32x3-p0.3-w4a3-sp70": "32×3 w4a3, 70% pruned",
+    "w32x3-p0.3-w4a3-sp60": "32×3 w4a3, 60%",
+    "w32x3-p0.3-w6a4-sp60": "32×3 w6a4, 60%",
+    "w32x3-p0.3-w6a4-sp50": "32×3 w6a4, 50%",
     "w16x3-mix0.05-0.5-w8a6": "16×3 w8a6 (lossless)",
 }
 PARENT_COLORS = ("#257de0", "#f47230", "#00b894")  # same as the Phase 3 plots
@@ -309,6 +310,8 @@ def main() -> int:
     for d in designs:
         s, info = summary[d["model"]], d["info"]
         cand = CANDIDATES.get(suffix(d["model"], noise)) if not d["split"] else None
+        if cand and d["model"] == chosen:
+            cand += " (chosen)"
         r = {"design": d["label"], "model": d["model"], "parent": s["parent"],
              "candidate": cand or "", "split": d["split"], "latency": info["latency"],
              "verified": "error" not in d["verify"],
@@ -355,10 +358,10 @@ def main() -> int:
     (args.out_dir / "rtl_check.json").write_text(json.dumps(record, indent=1) + "\n")
 
     print(f"\nDone in {elapsed / 60:.1f} min. Wrote {args.out_dir.relative_to(REPO)}/\n")
-    print(f"{'design':<34}{'cost':>7}{'LER÷PM':>8}{'lat':>5}{'xc7 LUT':>9}{'FF':>6}"
+    print(f"{'design':<34}{'BOPs':>8}{'LER÷PM':>8}{'lat':>5}{'xc7 LUT':>9}{'FF':>6}"
           f"{'carry-chain LUT':>16}{'ice40':>7}{'ecp5':>7}{'depth':>6}")
     for r in sorted(rows, key=lambda r: r["xc7_lut"]):
-        print(f"{r['design']:<34}{r['cost_proxy']:>7,}{r['ler_ratio']:>8.3f}{r['latency']:>5}"
+        print(f"{r['design']:<34}{r['bops']:>8,}{r['ler_ratio']:>8.3f}{r['latency']:>5}"
               f"{r['xc7_lut']:>9,}{r['xc7_ff']:>6,}{r['xc7-carry_lut']:>16,}"
               f"{r['ice40_lut']:>7,}{r['ecp5_lut']:>7,}{r['depth_lut6']:>6}")
     c = rows[0]

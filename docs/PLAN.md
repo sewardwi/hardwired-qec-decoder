@@ -208,7 +208,7 @@ Don't buy a board until Phase 4 is done. By then the synthesis reports will show
 | Arty A7-35T | XC7A35T | 20,800 LUT6 | 90 | Vivado | No CPU, so results come back over UART. Plenty of room for d=3. |
 | Arty A7-100T | XC7A100T | 63,400 LUT6 | 240 | Vivado | Room for d=5 experiments. |
 | **PYNQ-Z2** | XC7Z020 (Zynq) | 53,200 LUT6 | 220 | Vivado + PYNQ | ARM cores run Linux and Jupyter, so you can drive the board from Python in a browser on the Mac. hls4ml has historically had a `pynq-z2` target (VivadoAccelerator backend); check it's still in the version you install. |
-| iCEBreaker (iCE40 UP5K) | iCE40UP5K | 5,280 LUT4 | 8 | Yosys + nextpnr (runs on the Mac) | Cheapest option. A pruned d=3 MLP at 4 bits is a few thousand LUT4s by rough estimate, so it's tight but possibly fits. Check with Yosys before buying. d=5 won't fit. |
+| iCEBreaker (iCE40 UP5K) | iCE40UP5K | 5,280 LUT4 | 8 | Yosys + nextpnr (runs on the Mac) | Cheapest option. A pruned d=3 MLP at 4 bits is a few thousand LUT4s by rough estimate, so it's tight but possibly fits. Check with Yosys before buying. d=5 won't fit. *Phase 4: it doesn't fit; the chosen model is 6,003 LUT4s (114%).* |
 | ULX3S (ECP5-85F) or similar | LFE5U-85F | ~84k LUT4 | 156 (18×18) | Yosys + nextpnr (runs on the Mac) | The only option where the **whole flow runs on the Mac**. It only works with Track B (hand-written RTL); hls4ml's output targets Xilinx. |
 
 Xilinx LUT6 counts and Lattice LUT4 counts can't be compared directly.
@@ -409,7 +409,7 @@ Under uniform noise, 22 of 24 models meet the target (p = 0.1–0.5%). The small
 
 ### Phase 3: Quantize, prune, and build the golden model (1–2 weeks)
 
-Done for the default noise model (2026-12-23).
+Done for the default noise model (2026-12-23). The chosen model was re-selected on 2026-12-28, ranking models by bit operations instead of the first cost proxy, after Phase 4's synthesis showed the proxy misranked them (below).
 
 **Starting models:** the three models Phase 2 keeps for the default noise model in `results/si1000-cz-var/models/`: 16×3, the exit model, which has little margin over PyMatching at p = 0.3%, plus 32×2 and 32×3, which are at least 5% better than PyMatching across the target range. Start QAT from these float checkpoints, or train from scratch, whichever does better.
 
@@ -420,7 +420,7 @@ Done for the default noise model (2026-12-23).
   - *QAT takes 2^26 shots at a peak learning rate of 1e-2 with cosine decay. At low bit widths 1e-2 did slightly better than 3e-3, and both did better than 1e-3.*
   - *The inputs are declared to Brevitas as 2-bit unsigned values with scale 1. Their values are still only 0 and 1, but QONNX exports a 1-bit quantizer as bipolar (±1).*
 - [x] **Pruning:** iterative magnitude pruning (`torch.nn.utils.prune`) to 50–90% sparsity, with fine-tuning after each step. Every zero weight is logic you don't build. *Done: global magnitude pruning over the hidden layers, in steps to 50, 60, 70, 75, 80, 85 and 90% (the 1-unit output layer isn't pruned). Each step gets 2^25 shots of fine-tuning and is kept as its own model. A unit whose weights are all pruned becomes a constant, which the golden model stores as its activation.*
-- [x] **Cost proxy** for picking models before synthesis: the number of nonzero weights × weight bits (or bit operations, BOPs). Replace it with real Yosys/Vivado LUT counts in Phase 4. *Done: `GoldenModel.cost()`, which also gives BOPs and each layer's accumulator width.*
+- [x] **Cost proxy** for picking models before synthesis: the number of nonzero weights × weight bits (or bit operations, BOPs). Replace it with real Yosys/Vivado LUT counts in Phase 4. *Done: `GoldenModel.cost()`, which also gives BOPs and each layer's accumulator width. Phase 4 found BOPs predict synthesized LUTs far better than the proxy (R² 0.99 vs. 0.92 on log LUTs), so models are now ranked by BOPs (2026-12-28).*
 - [x] **`golden.py`:** a pure-NumPy integer implementation of the chosen network. It pins down the exact arithmetic the hardware must implement: accumulator widths, rounding mode, saturation, and ReLU/shift order. **This file is the spec for the RTL.** *Done: `qecdec.golden.GoldenModel`, saved as JSON. For each layer:*
   - *`acc = bias + W·a`, computed exactly. Weights are narrow-range signed integers, ±(2^(b−1) − 1).*
   - *Hidden layers: `a' = clamp(acc >> shift, 0, 2^act_bits − 1)`, with one constant shift per unit. The shift is arithmetic, so it rounds down, and a negative shift is a left shift. Clamping after the shift gives the same result as ReLU before it.*
@@ -429,75 +429,72 @@ Done for the default noise model (2026-12-23).
 
   *Every scale is a power of two, so Brevitas's float32 arithmetic is exact, and the golden model reproduces Brevitas's output bit for bit, not just its decisions.*
 - [x] Check that the golden model and the Brevitas model agree on 10^6 Stim shots. They should match exactly, and any mismatch must be explained. *Done: `uv run scripts/golden_check.py` (about a minute). On 10^6 fresh Stim shots, split evenly over the six test p, the golden model's output accumulator equals Brevitas's logit × 2^k with 0 mismatches. Beyond that, the sweep checks the decisions of all 492 models on all 53,210 distinct test inputs, and `tests/test_quant.py` checks the kept models.*
-- [x] **Exhaustive check (d=3 only):** with 24 inputs there are only 16.7M possible inputs. Run the golden model on all of them in chunks and save the full truth table. This makes exhaustive RTL verification possible in Phase 4. *Done: the golden model's and Brevitas's decisions agree on all 16,777,216 inputs. The truth table, 2 MiB at one bit per input, goes to `runs/golden/<noise>/<model>/truth_table.bin`. It isn't committed, since `golden_check.py` regenerates it in 17 s; its SHA-256 is in `golden_check.json`.*
+- [x] **Exhaustive check (d=3 only):** with 24 inputs there are only 16.7M possible inputs. Run the golden model on all of them in chunks and save the full truth table. This makes exhaustive RTL verification possible in Phase 4. *Done: the golden model's and Brevitas's decisions agree on all 16,777,216 inputs. The truth table, 2 MiB at one bit per input, goes to `runs/golden/<noise>/<model>/truth_table.bin`. It isn't committed, since `golden_check.py` regenerates it in about 20 s; its SHA-256 is in `golden_check.json`.*
 - [x] **Export:** *Done, in [`results/si1000-cz-var/golden/`](../results/si1000-cz-var/golden/):*
   - integer weights and biases (JSON or `.npz`). *`weights.json`: the golden model, with weights, biases, shifts and widths.*
   - QONNX model (for Track A). *`model.onnx`, checked against the golden model with QONNX's own executor on every test vector: 0 mismatches.*
   - test vectors in `$readmemh` hex format: all-zero, all-one, single-bit, and random Stim shots at several *p*. *4,026 vectors: all-zero, all-one, the 24 single-bit inputs, 1,000 uniformly random inputs, and 500 Stim shots at each of the six test p. The files are `inputs.hex` (bit i = detection event i), `expected_flip.hex`, `expected_acc.hex` (the output accumulator, 11-bit two's complement) and `vectors.csv`.*
 
-**Results** (`uv run scripts/quant_sweep.py`: 492 models, about 73 minutes on this Mac; a rerun only re-scores, in about 4 minutes):
+**Results** (`uv run scripts/quant_sweep.py`: 492 models, about 73 minutes on this Mac; a rerun only re-scores, in about 2–3 minutes):
 - **What was trained:** each of the three parents at every weight × activation width, unpruned and at the seven sparsity steps, plus 12 comparison models (one scale per layer, and QAT from scratch).
 - **How it was scored:** every model through its golden model, on Phase 2's fixed test shots.
-- **Fresh-shot check:** each model that meets the target, or matches its float parent, on the test shots is re-scored on fresh shots, and a model is only chosen if it passes on both. The cheapest model that passed on the test shots, 32×3 w4a4 at 75% (cost 2,896), failed on the fresh shots (min paired z −2.3): when picking the cheapest of 78 models that pass, the winner is often one that got lucky on those shots.
-- **Data:** [`results/si1000-cz-var/quant/`](../results/si1000-cz-var/quant/): `quant_models.csv` (one row per model), `quant.csv` (per p), `quant.json` (the run record), and the 19 kept models in `models/`.
+- **Cost: bit operations (BOPs),** the sum over layers of nonzero weights × weight bits × input bits. Input bits are 1 for the detection events, and the activation width after that.
+  - Phase 3 first ranked models by a simpler cost proxy, nonzero weights × weight bits, and chose 32×3 w4a4 at 70% pruned.
+  - Phase 4 synthesized the kept models. The proxy ignores activation width, which sets the size of every multiply and sum in the next layer, and BOPs tracked the real LUT counts much better.
+  - So the choice was redone by BOPs on 2026-12-28. Every score is unchanged; only the ranking moved.
+- **Fresh-shot check:** each model that meets the target, or matches its float parent, on the test shots is re-scored on fresh shots, and a model is only chosen if it passes on both. 78 models pass on the test shots, and the cheapest of so many is often one that got lucky. Under the first cost proxy, the cheapest, 32×3 w4a4 at 75%, failed on the fresh shots (min paired z −2.3). By BOPs, the cheapest that passes on the test shots also passes on the fresh ones.
+- **Data:** [`results/si1000-cz-var/quant/`](../results/si1000-cz-var/quant/): `quant_models.csv` (one row per model), `quant.csv` (per p), `quant.json` (the run record), and the 20 kept models in `models/`.
 
-The table gives LER ÷ PyMatching's LER on the same shots, lowest to highest over p = 0.05–0.3%; "w4a4" means 4-bit weights and activations.
+The table gives LER ÷ PyMatching's LER on the same shots, lowest to highest over p = 0.05–0.3%; "w4a3" means 4-bit weights and 3-bit activations.
 
-| Model | Cost proxy | Nonzero weights | Accumulator bits | ÷ PyMatching | ÷ float parent |
-|---|---|---|---|---|---|
-| float 32×3 (parent) | — | 2,848 (float) | — | 0.84–0.91 | 1 |
-| 32×3 w8a8 | 22,264 | 2,783 | 11/20/20/19 | 0.84–0.91 | 1.00 |
-| 32×3 w6a6 | 15,840 | 2,640 | 9/16/16/15 | 0.85–0.92 | 1.00–1.01 |
-| 32×3 w4a4 | 9,172 | 2,293 | 8/12/12/12 | 0.90–0.97 | 1.06–1.07 |
-| 16×3 w8a6 (**lossless**) | 7,096 | 887 | 11/17/17/16 | 0.92–0.99 | 1.00 |
-| 32×3 w6a4, 75% pruned | 4,380 | 730 | 9/13/12/13 | 0.94–1.00 | 1.08–1.12 |
-| **32×3 w4a4, 70% pruned (chosen)** | **3,404** | **851** | **7/11/11/11** | **0.96–1.01** | **1.10–1.14** |
-| 32×3 w4a4, 75% pruned | 2,896 | 724 | 7/11/11/11 | 0.97–1.01 (fresh shots: up to 1.02, z −2.3 ✗) | 1.11–1.15 |
+| Model | BOPs | Cost proxy | Nonzero weights | Accumulator bits | ÷ PyMatching | ÷ float parent |
+|---|---|---|---|---|---|---|
+| float 32×3 (parent) | — | — | 2,848 (float) | — | 0.84–0.91 | 1 |
+| 32×3 w8a8 | 136,504 | 22,264 | 2,783 | 11/20/20/19 | 0.84–0.91 | 1.00 |
+| 32×3 w6a6 | 74,520 | 15,840 | 2,640 | 9/16/16/15 | 0.85–0.92 | 1.00–1.01 |
+| 32×3 w4a4 | 29,932 | 9,172 | 2,293 | 8/12/12/12 | 0.90–0.97 | 1.06–1.07 |
+| 16×3 w8a6 (**lossless**) | 27,856 | 7,096 | 887 | 11/17/17/16 | 0.92–0.99 | 1.00 |
+| 32×3 w4a4, 70% pruned (first choice, by the cost proxy) | 10,256 | 3,404 | 851 | 7/11/11/11 | 0.96–1.01 | 1.10–1.14 |
+| 32×3 w6a3, 75% pruned | 9,804 | 4,392 | 732 | 9/11/11/12 | 0.94–1.00 | 1.10–1.12 |
+| 32×3 w4a4, 75% pruned | 8,488 | 2,896 | 724 | 7/11/11/11 | 0.97–1.01 (fresh shots: up to 1.02, z −2.3 ✗) | 1.11–1.15 |
+| **32×3 w4a3, 70% pruned (chosen)** | **8,036** | **3,428** | **857** | **7/10/10/11** | **0.95–1.01** | **1.10–1.13** |
+| 32×3 w6a3, 80% pruned | 7,596 | 3,552 | 592 | 9/11/10/12 | 0.96–1.02 (z −2.4 at 0.3% ✗) | 1.12–1.15 |
 
-![Quantized and pruned models: LER relative to PyMatching vs. cost proxy](../results/si1000-cz-var/quant/quant_pareto.png)
+![Quantized and pruned models: LER relative to PyMatching vs. BOPs](../results/si1000-cz-var/quant/quant_pareto.png)
 ![The chosen quantized model vs. its float parent, PyMatching and the lookup table](../results/si1000-cz-var/quant/quant_ler.png)
 
-- **The chosen model is 32×3, w4a4, 70% pruned.** It uses 851 of 2,848 weights, all at 4 bits, and its accumulators are 7, 11, 11 and 11 bits wide.
-  - It matches PyMatching across the target range: 0.96–1.01× on the test shots (paired z ≥ −0.9) and 0.96–1.01× on fresh shots (z ≥ −0.7).
-  - At p = 0.5%, above the range, it's 3% worse than PyMatching (z −3.8), like the Phase 2 16×3 float model.
-- **Its penalty against its float parent is 10–14%** (paired z −15 to −19). The parent's 9–16% margin over PyMatching is what quantization and pruning spend.
-  - The **lossless** alternative, 16×3 w8a6 (cost 7,096), matches its float parent within error bars and is 0.92–0.99× PyMatching, at 2.1× the cost proxy.
-  - Phase 4 builds the chosen model first. The RTL generator takes any golden model, so the lossless one can follow if synthesis shows the budget allows it.
-- **Nothing with 2- or 3-bit weights meets the target.** The cheapest model at each weight width that does: 4 bits, 2,896 (3,404 confirmed on fresh shots); 6 bits, 4,380; 8 bits, 5,864. 3-bit activations are enough (32×3 w4a3 at 70%: 3,428).
+- **The chosen model is 32×3, w4a3, 70% pruned.** It uses 857 of 2,848 weights at 4 bits, with 3-bit activations, and its accumulators are 7, 10, 10 and 11 bits wide.
+  - It matches PyMatching across the target range: 0.95–1.01× on the test shots (paired z ≥ −1.3) and 0.95–1.00× on fresh shots (z ≥ −0.6).
+  - At p = 0.5%, above the range, it's 3% worse than PyMatching (z −4.1), like the Phase 2 16×3 float model.
+- **It replaces the first choice, 32×3 w4a4 at 70% pruned, which is just as accurate.** The two differ only in activation width, 3 bits vs. 4. A paired test of one against the other, on the same shots, finds no significant difference at any target p, on the test shots or the fresh ones (|z| ≤ 1.8; the new one fails less often at 8 of the 10 points). That test was run by hand; the first choice's golden model is in the git history under `results/si1000-cz-var/quant/models/`. The new one has 22% fewer BOPs and 18% fewer LUTs once synthesized (Phase 4).
+- **Its penalty against its float parent is 10–13%** (paired z −14 to −17). The parent's 9–16% margin over PyMatching is what quantization and pruning spend.
+  - The **lossless** alternative, 16×3 w8a6, matches its float parent within error bars and is 0.92–0.99× PyMatching, at 3.5× the BOPs.
+  - Phase 4 built every kept model. The RTL generator takes any golden model.
+- **Nothing with 2- or 3-bit weights meets the target.** The cheapest model at each weight width that does, in BOPs: 4 bits, 8,036 (the chosen model); 6 bits, 9,804; 8 bits, 15,920. 3-bit activations are enough.
 - **Only the parent with the most margin survives heavy pruning.** 32×3 meets the target up to 75% sparsity at 4 bits. 32×2 meets it only up to 50%, and only at 6 bits or more. 16×3 meets it only unpruned, at 6 bits or more.
 
 **What this means.**
 
 What Phase 3 achieved:
-- **A network small enough to build as logic, still at PyMatching's accuracy.** The chosen model has 3,404 bits of weights, about 27× fewer than the float 32×3 model's 2,848 32-bit weights.
+- **A network small enough to build as logic, still at PyMatching's accuracy.** The chosen model has 3,428 bits of weights, about 27× fewer than the float 32×3 model's 2,848 32-bit weights.
 - **An exact spec for the RTL.** The golden model agrees with the trained network on every possible input, so in Phase 4 the RTL can be proved correct by checking all 2^24 inputs, not just tested on samples.
 - **Cheap arithmetic.**
   - The inputs are single bits, so the first layer needs no multipliers: each input switches a constant in or out of a sum.
-  - The other layers multiply 4-bit activations by 4-bit constants, which synthesis turns into a few additions.
+  - The other layers multiply 3-bit activations by 4-bit constants, which comes down to a few additions.
   - No accumulator is wider than 11 bits.
 
 Where it falls short:
-- **At the realistic operating point the chosen model only ties PyMatching.** Willow-class chips sit at about p = 0.15–0.3%. There it's 0.98–1.01× PyMatching (0.99× at 0.2%, 1.01× at 0.3%). Its 4% advantage is at the low end of the range, and at p = 0.5% it's 3% worse.
+- **At the realistic operating point the chosen model only ties PyMatching.** Willow-class chips sit at about p = 0.15–0.3%. There it's 0.98–1.01× PyMatching (0.98× at 0.2%, 1.01× at 0.3%). Its 3–5% advantage is at the low end of the range, and at p = 0.5% it's 3% worse.
 - **It gives up the float model's margin.** The float 32×3 is 0.84–0.91× PyMatching, close to the lookup table (0.82–0.87×), which estimates the best possible d=3 decoder.
 - **Stronger software decoders beat it.** Correlated matching is 6–8% better than plain PyMatching at d=3 and p = 0.2–0.3% (§2), so the chosen model would lose to it there.
-- **The cost proxy isn't hardware cost.** It ignores activation width (which sets multiplier size), adder trees and pipeline registers. Real LUT counts could reorder the front. *They do: Phase 4 found smaller models with the same accuracy (Track B).*
+- **The cost proxy isn't hardware cost.** It ignores activation width (which sets multiplier size), adder trees and pipeline registers. Real LUT counts could reorder the front. *They did: Phase 4 found smaller models with the same accuracy, so models are now ranked by BOPs, which track LUTs closely.*
 - **d=3 demonstrates the approach, not a useful memory.** At p = 0.3%, PyMatching itself fails on 2.6% of 3-round shots. Everything here is also simulated noise.
 
-**Open: the headline model.** The chosen model answers "what's the cheapest network that matches PyMatching?" That's a clean result, but "as accurate as software, and faster" is a weaker headline than "more accurate, and faster". At the operating point, only the 6-bit models clearly beat PyMatching. All of these are kept in [`results/si1000-cz-var/quant/models/`](../results/si1000-cz-var/quant/models/), and `scripts/golden_check.py --model NAME` exports any of them:
+**Open: the headline model.** The chosen model answers "what's the cheapest network that matches PyMatching?" That's a clean result, but "as accurate as software, and faster" is a weaker headline than "more accurate, and faster". The models that beat PyMatching at the operating point are compared in real LUTs in Phase 4 ("Open: the headline model, in real LUTs"). Every kept model is in [`results/si1000-cz-var/quant/models/`](../results/si1000-cz-var/quant/models/), and `scripts/golden_check.py --model NAME` exports any of them.
 
-| Model | Cost proxy (× chosen) | ÷ PyMatching at p = 0.2% / 0.3% | ÷ PyMatching, p = 0.05–0.3% |
-|---|---|---|---|
-| 32×3 w4a4, 70% pruned (chosen) | 3,404 (1×) | 0.99 / 1.01 | 0.96–1.01 |
-| 32×3 w4a4, 60% pruned | 4,528 (1.3×) | 0.96 / 0.98 | 0.92–0.99 |
-| 32×3 w6a6, 60% pruned | 6,906 (2.0×) | 0.93 / 0.96 | 0.89–0.96 |
-| 16×3 w8a6 (lossless) | 7,096 (2.1×) | 0.95 / 0.99 | 0.92–0.99 |
-| 32×3 w6a6, 50% pruned | 8,592 (2.5×) | 0.91 / 0.94 | 0.87–0.94 |
-
-Phase 4 builds the chosen model and these candidates. The headline is picked from real LUT counts and clock speed (§9). *Phase 4 update: in real LUTs these candidates cost 1.6–3.9× the chosen model, not 1.3–2.5× (Phase 4, Track B).*
-
-**Deliverable:** a Pareto plot of LER vs. cost proxy and the chosen model. *Done: `quant_pareto.png` and `quant_ler.png` above. The chosen model and its exports are in `results/si1000-cz-var/golden/`.*
+**Deliverable:** a Pareto plot of LER vs. cost proxy and the chosen model. *Done: `quant_pareto.png` (now against BOPs) and `quant_ler.png` above. The chosen model and its exports are in `results/si1000-cz-var/golden/`.*
 **Exit:** the quantized model's LER is within error bars of the float model's (or the penalty is small and documented), and the golden model matches exactly. **Done (2026-12-23).**
-- **Penalty:** the chosen model's is documented above: 10–14% against its float parent, while still matching PyMatching.
+- **Penalty:** the chosen model's is documented above: 10–13% against its float parent, while still matching PyMatching.
 - **Exact match:** the golden model equals Brevitas on 10^6 shots and on all 2^24 inputs, and QONNX equals the golden model on all 4,026 test vectors.
 
 ### Phase 4: RTL (2–3 weeks)
@@ -516,19 +513,19 @@ There are two tracks. **Track B is the main track because it runs entirely on th
 
 - [x] `hw/gen_rtl.py` reads the integer weights and emits Verilog:
   - **Layer 1:** `acc_j = b_j + (x[0] ? w0j : 0) + (x[1] ? w1j : 0) + …`. Zero weights are left out entirely, and there are no multipliers.
-  - **ReLU + requantize:** clamp negatives to 0, apply an arithmetic right shift, and saturate to the activation width. The shift is per unit, from `weights.json`, and can be negative (a left shift): the chosen model's first layer has some.
+  - **ReLU + requantize:** clamp negatives to 0, apply an arithmetic right shift, and saturate to the activation width. The shift is per unit, from `weights.json`, and can be negative (a left shift). The chosen model has none (the first chosen model did), but three of the kept models do, and the random test models cover them.
   - **Later layers:** multiply activations by constant weights. Synthesis turns constant multiplies into shift-and-add logic.
   - **Output:** the sign bit of the final accumulator.
   - **Pipeline:** register between layers, with an option to split large adder trees across stages to raise Fmax. A valid bit travels alongside the data.
 
   *Done: the generator is [`qecdec/rtl.py`](../qecdec/rtl.py), and `hw/gen_rtl.py` is its command line. The chosen model's RTL is committed as [`hw/rtl/qec_decoder.v`](../hw/rtl/qec_decoder.v), with a JSON summary beside it, and a test fails if it goes out of date. Beyond the plan:*
   - **Constant multiplies are written out** as canonical signed digits, i.e. shifted copies of the activation, rather than left to synthesis. A 4-bit weight needs at most two copies.
-  - **Exact widths.** Interval analysis gives each unit's exact accumulator range. Every sum is as narrow as that range allows: 4–7 bits in layer 1, 8–11 bits after it. ReLU and saturation logic is generated only where the range can reach it.
+  - **Exact widths.** Interval analysis gives each unit's exact accumulator range. Every sum is as narrow as that range allows: 5–7 bits in layer 1, 7–11 bits after it. ReLU and saturation logic is generated only where the range can reach it.
   - **Dead logic is removed.**
-    - Units whose activation is constant (2 in layer 2, 4 in layer 3) are folded into the next layer's biases.
+    - Units whose activation is constant (1 in layer 2, 4 in layer 3) are folded into the next layer's biases.
     - Units that nothing reads are dropped.
-    - That leaves 89 of the 96 hidden units, with 1,197 addends in all.
-  - **Sums are split by sign.** Each accumulator is (sum of the positive addends) − (sum of the negative addends), each summed unsigned at its own width. That's 4–6% fewer LUTs than mixed-sign sums.
+    - That leaves 91 of the 96 hidden units, with 1,212 addends in all.
+  - **Sums are split by sign.** Each accumulator is (sum of the positive addends) − (sum of the negative addends), each summed unsigned at its own width. On the first chosen model, that was 4–6% fewer LUTs than mixed-sign sums.
   - **Pipeline:** one register on the inputs, one per hidden layer and one on the output: **latency 5 cycles at II = 1**. `--split K` also registers partial sums of K addends, which adds one stage per layer.
 - [x] **Interface:**
 
@@ -556,7 +553,7 @@ There are two tracks. **Track B is the main track because it runs entirely on th
   - [x] Reset and back-pressure-free streaming tests (valid gaps, back-to-back inputs).
     - *Done in the Verilator testbench's stream mode: 2M cycles with random gaps in `in_valid`, half the inputs sparse, and random resets lasting 1–4 cycles.*
     - *It checks `out_valid` and `out_flip` every cycle against a delay-line model; 1,317,397 outputs were checked.*
-  - *Mutation checks, run by hand:*
+  - *Mutation checks, run by hand on the first chosen model:*
     - *These deliberate bugs are all caught: a bias off by one (wrong on 0.07% of inputs), a shift off by one, a dropped addend, a latency of 4 or 6, and a reset that doesn't clear the valid bits.*
     - *Only the stream test catches the reset bug.*
   - *In CI: [`tests/test_rtl.py`](../tests/test_rtl.py) runs the chosen model through lint, the vectors, all 2^24 inputs, a shorter stream test, and the Icarus testbench. It also checks that the testbench catches a wrong bias, and checks random models against their golden models on every input. The random models cover 1–4-bit activations, saturation, negative shifts, constant units, unused inputs, and `--split`.*
@@ -564,68 +561,68 @@ There are two tracks. **Track B is the main track because it runs entirely on th
   - Yosys `synth_xilinx -family xc7` gives LUT, FF, and carry counts close to Vivado's.
   - `synth_ice40` and `synth_ecp5` answer whether the design fits on those parts.
   - nextpnr gives real timing for iCE40/ECP5. *Not done: nextpnr isn't installed (below).*
-- [x] Sweep the Phase 3 Pareto models through Yosys, and replace the cost proxy with real LUT counts. Start with the chosen model and the candidates in Phase 3's "Open: the headline model" table, and pick the headline model from real LUT counts and Fmax (§9).
-  - *Done: `scripts/rtl_check.py` generates, verifies, and synthesizes all 19 models Phase 3 kept, plus the chosen model with `--split 8`.*
+- [x] Sweep the Phase 3 Pareto models through Yosys, and replace the cost proxy with real LUT counts. Start with the chosen model and the headline candidates (now in "Open: the headline model, in real LUTs" below), and pick the headline model from real LUT counts and Fmax (§9).
+  - *Done: `scripts/rtl_check.py` generates, verifies, and synthesizes all 20 models Phase 3 keeps, plus the chosen model with `--split 8`.*
   - *Every design passes lint, all 2^24 inputs, and the stream test.*
   - *The headline model isn't picked yet: see "Open: the headline model, in real LUTs" below.*
 
 **Results.**
 - **How it was run:** `uv run scripts/rtl_check.py` with Yosys 0.71, Verilator 5.054 and Icarus 13.0 on the Mac.
   - The first run takes about 2.5 h, almost all of it Yosys on the large models.
-  - After that it takes about 2 min, because synthesis results are cached by RTL, script and Yosys version.
+  - After that it takes a few minutes, because synthesis results are cached by RTL, script and Yosys version.
 - **Data:** [`results/si1000-cz-var/rtl/`](../results/si1000-cz-var/rtl/): `rtl_designs.csv` (one row per design) and `rtl_check.json` (the run record).
 
 The chosen model, synthesized by Yosys:
 
 | Target | LUTs | FFs | Carry cells | DSPs | Fits on |
 |---|---|---|---|---|---|
-| Artix-7, `synth_xilinx` | 5,960 | 368 | 348 CARRY4 | 0 | Arty A7-35T (29% of 20,800), PYNQ-Z2 (11%) |
-| Artix-7, sums on the carry chain | 3,586 | 364 | 1,938 CARRY4 | 0 | (the same parts; see below) |
-| iCE40, `synth_ice40` | 7,178 LUT4 | 368 | 745 | 0 | HX8K only at 93%, too full to route reliably; not UP5K (136%) |
-| ECP5, `synth_ecp5` | 7,339 LUT4 | 366 | 585 CCU2C | 0 | ECP5-25F and up (35% of 24,288, counting each CCU2C as two LUT4s) |
-| Chosen with `--split 8` (Artix-7, `synth_xilinx`) | 4,979 | 1,828 | 672 CARRY4 | 0 | latency 9; logic depth 11 instead of 18 |
+| Artix-7, `synth_xilinx` | 4,862 | 297 | 327 CARRY4 | 0 | Arty A7-35T (23% of 20,800), PYNQ-Z2 (9%) |
+| Artix-7, sums on the carry chain | 3,014 | 296 | 1,774 CARRY4 | 0 | (the same parts; see below) |
+| iCE40, `synth_ice40` | 6,003 LUT4 | 297 | 748 | 0 | HX8K at 78%, near the ~80% limit for routing; not UP5K (114%) |
+| ECP5, `synth_ecp5` | 5,836 LUT4 | 297 | 567 CCU2C | 0 | ECP5-25F and up (29% of 24,288, counting each CCU2C as two LUT4s) |
+| Chosen with `--split 8` (Artix-7, `synth_xilinx`) | 4,071 | 1,624 | 585 CARRY4 | 0 | latency 9; logic depth 12 instead of 16 |
+
+The first chosen model (32×3 w4a4, 70% pruned, picked by the cost proxy) took 5,960 LUTs and 368 FFs under `synth_xilinx`. Phase 3 now ranks models by BOPs, and the model that picks is 18% smaller at the same accuracy.
 
 ![Accuracy vs. synthesized LUTs for every model Phase 3 kept, and LUTs vs. two cost estimates](../results/si1000-cz-var/rtl/rtl_cost.png)
 
 - **The two Artix-7 numbers bracket Vivado.**
   - Yosys's default flow merges each long sum into one multi-input adder and builds it from LUTs.
-  - Keeping each two-input add on the carry chain (`alumacc -macc-only`, the `xc7-carry` target in `qecdec/hwtools.py`) uses 40% fewer LUTs but 5.6× the CARRY4s.
+  - Keeping each two-input add on the carry chain (`alumacc -macc-only`, the `xc7-carry` target in `qecdec/hwtools.py`) uses 38% fewer LUTs (38–49% across the kept models) but 5.4× the CARRY4s.
   - Vivado's mapping is likely to land between the two. Its real numbers need Track A's VM.
 - **No clock speed yet.**
   - Yosys's `sta` has no timing data for the Xilinx flip-flops, and nextpnr isn't installed.
-  - The stand-in is logic depth: 18 LUT levels in the slowest stage, on a generic 6-LUT mapping without carry chains, so it's only a proxy. `--split 8` cuts that to 11.
+  - The stand-in is logic depth: 16 LUT levels in the slowest stage, on a generic 6-LUT mapping without carry chains, so it's only a proxy. `--split 8` cuts that to 12.
   - Real Fmax needs nextpnr-ecp5 (from the OSS CAD Suite, not in Homebrew) or Vivado on the VM.
-- **What fits where:**
-  - **Arty A7-35T (20,800 LUTs):** every kept model up to 18,877 LUTs, under `synth_xilinx`. That's all of Phase 3's candidates except 32×3 w6a6 at 50% pruned (23,113).
-  - **ECP5-45F:** every model up to 32×3 w6a8 at 50% pruned (33,285 LUT4s).
-  - **iCE40:** only the smallest kept model fits comfortably (32×3 w4a4, 75% pruned: 5,673 LUT4s, 74% of an HX8K). None fits on an UP5K.
+- **What fits where** (under about 80% of the part, a common rule of thumb that leaves room for routing):
+  - **Arty A7-35T (20,800 LUTs):** every kept model up to 16,261 LUTs, under `synth_xilinx`, which includes all the headline candidates below.
+  - **ECP5-45F:** every kept model up to the unpruned 32×3 w6a4 (78%, counting carry cells).
+  - **iCE40:** only the chosen model fits, on an HX8K at 78%. None fits on an UP5K.
 
 **The cost proxy was a poor guide to LUTs.**
-- On the 19 kept models, the Phase 3 cost proxy (nonzero weights × weight bits) explains log LUTs with R² = 0.92.
-- Bit operations (BOPs: nonzero weights × weight bits × input bits) do much better, with R² = 0.99, at 0.45–0.66 LUTs per BOP.
+- On the kept models, the Phase 3 cost proxy (nonzero weights × weight bits) explains log LUTs with R² = 0.92.
+- Bit operations (BOPs: nonzero weights × weight bits × input bits) do much better, with R² = 0.99, at 0.45–0.66 LUTs per BOP. This holds on both kept sets, the one picked by the proxy and the one picked by BOPs.
 - The proxy's blind spot is activation width:
   - each extra activation bit widens every multiply and sum in the next layer;
-  - so at the same proxy, 8-bit activations cost 1.5–1.7× as many LUTs as 4-bit ones.
+  - so at the same proxy, the unpruned 32×3 with 6-bit weights takes 26,376 LUTs with 4-bit activations, 38,882 with 6-bit and 46,838 with 8-bit.
+- **So Phase 3 now ranks models by BOPs (2026-12-28).** The re-selection changed the chosen model, and it changed the kept set by about half.
+  - The chosen model is now 32×3 w4a3 at 70% pruned, 18% smaller at the same accuracy.
+  - The first chosen model, 32×3 w4a4 at 70%, is no longer on the front: 32×3 w6a3 at 75% has fewer BOPs and is more accurate.
 
-**Open: the headline model, in real LUTs.** Phase 3's candidates cost more than the cost proxy said:
+**Open: the headline model, in real LUTs.**
 
-| Model | LUTs (× chosen) | Cost proxy (× chosen) | ÷ PyMatching at p = 0.2% / 0.3% |
+| Model | LUTs (× chosen) | BOPs | ÷ PyMatching at p = 0.2% / 0.3% |
 |---|---|---|---|
-| 32×3 w4a4, 70% pruned (chosen) | 5,960 (1×) | 3,404 (1×) | 0.99 / 1.01 |
-| 32×3 w4a4, 60% pruned | 9,294 (1.6×) | 4,528 (1.3×) | 0.96 / 0.98 |
-| 16×3 w8a6 (lossless) | 15,069 (2.5×) | 7,096 (2.1×) | 0.95 / 0.99 |
-| 32×3 w6a6, 60% pruned | 18,877 (3.2×) | 6,906 (2.0×) | 0.93 / 0.96 |
-| 32×3 w6a6, 50% pruned | 23,113 (3.9×) | 8,592 (2.5×) | 0.91 / 0.94 |
+| 32×3 w4a3, 70% pruned (chosen) | 4,862 (1×) | 8,036 | 0.98 / 1.01 |
+| 32×3 w4a3, 60% pruned | 7,052 (1.5×) | 10,924 | 0.96 / 1.00 |
+| 32×3 w6a4, 60% pruned | 13,020 (2.7×) | 21,438 | 0.94 / 0.95 |
+| 16×3 w8a6 (lossless) | 15,069 (3.1×) | 27,856 | 0.95 / 0.99 |
+| 32×3 w6a4, 50% pruned | 16,261 (3.3×) | 27,252 | 0.92 / 0.94 |
 
-- **Better options exist among the kept models.**
-  - 32×3 w4a3, 60% pruned: 7,052 LUTs (1.2×), 0.96 / 1.00.
-  - 32×3 w6a4, 60% pruned: 13,020 LUTs (2.2×), 0.94 / 0.95. That's about as accurate as the w6a6 60% candidate (0.93 / 0.96), for 69% of its LUTs.
-- **Phase 3 picked by the wrong cost, so the front is incomplete.**
-  - A quick look at models Phase 3 scored but didn't keep found several on the real-LUT front. Each was confirmed on fresh shots, regenerated, checked on all 2^24 inputs, and synthesized. This hasn't been rerun from committed code yet.
-  - **32×3 w4a3, 70% pruned:** 4,864 LUTs, 18% fewer than the chosen model, and as accurate at the operating point (0.98 / 1.01).
-  - **32×3 w6a3, 75% pruned:** 5,453 LUTs, smaller than the chosen model and slightly more accurate (0.98 / 1.00).
-  - **32×3 w6a4, 50% pruned:** 16,263 LUTs, 0.92 / 0.94. That's as accurate as the w6a6 50% candidate (0.91 / 0.94), for 70% of its LUTs.
-- **The next step is to re-select with BOPs as the cost** (or with real LUTs), then regenerate and re-verify the chosen model, before picking the headline (§9).
+- **Tying PyMatching costs about 4,900 LUTs.** At p = 0.2% the chosen model is 2% better than PyMatching on the test shots (z +2.5) and 1% better on fresh shots (z +1.3); at 0.3% it's level on both (1.01× and 1.00×, within error bars). 32×3 w6a3 at 75% (5,453 LUTs) is about the same.
+- **Beating PyMatching by about 5% at the operating point costs 2.7× as much:** 13,020 LUTs for 32×3 w6a4 at 60%. Beating it by 6–8% costs 3.3×: 16,261 LUTs for 32×3 w6a4 at 50%.
+- **Both fit on an Arty A7-35T.** So the price of the bigger models is a larger share of the chip, and possibly a slower clock: their slowest stages are 24–25 LUT levels deep, against the chosen model's 16.
+- **The choice is §9's.** Clock speeds from place and route would settle the part that depends on timing.
 
 **Expected order of magnitude:** a few pipeline stages at 200–300 MHz on Artix-7, i.e. **tens of ns** latency at II = 1. That's well under the 1 µs syndrome round. *So far: 5 cycles at II = 1. The clock speed is still unmeasured.*
 **Deliverable:** a comparison table of Track A vs. Track B: cycles, Fmax, ns, LUT, FF, DSP.
@@ -683,7 +680,7 @@ The chosen model, synthesized by Yosys:
 | Risk | Likelihood | Mitigation |
 |---|---|---|
 | NN doesn't match PyMatching | Resolved at d=3 for the float NN (Phase 2: up to 23% better under SI1000); higher at d=5 | Train on more data and a mixture of *p*; use a wider first layer; try a CNN. Small NNs matching MWPM at d=3 is well documented. |
-| Quantization or pruning costs too much accuracy | Resolved at d=3 (Phase 3: 4-bit weights and activations, 70% pruned, still match PyMatching) | Use QAT rather than post-training quantization; keep the first layer's weights or accumulator wider; prune iteratively with fine-tuning. |
+| Quantization or pruning costs too much accuracy | Resolved at d=3 (Phase 3: 4-bit weights, 3-bit activations, 70% pruned, no worse than PyMatching at p = 0.05–0.3%) | Use QAT rather than post-training quantization; keep the first layer's weights or accumulator wider; prune iteratively with fine-tuning. |
 | Software and hardware disagree | Medium | `golden.py` defines exact semantics, and the exhaustive 2^24 check catches every disagreement at d=3. |
 | hls4ml quirks | Medium | Phase 0 found two: Apple clang can't build the C++ emulation (solved by using GCC), and the QONNX route isn't bit-exact by default (open, Phase 4). Track B doesn't depend on hls4ml. |
 | Cloud VM setup fails or costs too much | Low | Stop the VM between sessions and set a budget alert. Fallbacks: the Rosetta route on the Mac, or Track B + Yosys + an ECP5/iCE40 board, which can carry the project to M3/M4 without Vivado. |
@@ -697,7 +694,7 @@ The chosen model, synthesized by Yosys:
 1. **How to get Vivado: decided (2026-11-30).** A cloud x86 Linux VM, set up when Phase 4 Track A starts ([VIVADO_CLOUD_VM.md](VIVADO_CLOUD_VM.md)).
 2. **Board:** PYNQ-Z2, Arty A7, or ECP5. Decide after Phase 4, once synthesis numbers exist.
 3. **Final scope:** stop at d=3 (M3/M4), or continue to d=5 and/or streaming decoding.
-4. **Headline model:** the cheapest model that matches PyMatching (Phase 3's chosen model, which ties PyMatching at p = 0.2–0.3%), or a costlier one that beats it there. *In real LUTs (Phase 4, Track B): beating PyMatching by about 5% at p = 0.2–0.3% costs about 13k LUTs (2.2× the chosen model), and Phase 3's cost proxy didn't find the cheapest models. First re-select by BOPs or real LUTs, then decide, ideally with Fmax.*
+4. **Headline model:** the cheapest model that matches PyMatching (Phase 3's chosen model, which ties PyMatching at p = 0.2–0.3%), or a costlier one that beats it there. *Re-selected by BOPs on 2026-12-28. In real LUTs (Phase 4, Track B), the chosen model takes 4,862. Beating PyMatching by about 5% at p = 0.2–0.3% takes 13,020 LUTs (2.7×), and by 6–8% takes 16,261 (3.3×). Decide, ideally once place and route gives clock speeds.*
 
 ---
 
